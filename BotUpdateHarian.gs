@@ -213,12 +213,12 @@ function tulisSnapshot_(ss, records, sumberGagal, snapLama){
   Object.keys(snapLama).forEach(function(k){
     const o = snapLama[k]; if(sumberGagal.indexOf(o.src) >= 0) rows.push([k, o.src, o.id, o.nama, o.branch, o.status, o.komit, o.cat, o.hash, o.awal, tgl]);
   });
-  sh.getRange(1, 1, sh.getMaxRows(), HDR_SNAP.length).setNumberFormat('@');
-  sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), HDR_SNAP.length).clearContent();
+  const lamaBaris = Math.max(sh.getLastRow() - 1, 0);
   if(rows.length){
     if(sh.getMaxRows() < rows.length + 1) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 1 - sh.getMaxRows());
-    sh.getRange(2, 1, rows.length, HDR_SNAP.length).setValues(rows);
+    const rg = sh.getRange(2, 1, rows.length, HDR_SNAP.length); rg.setNumberFormat('@'); rg.setValues(rows);   // timpa dulu: kalau timeout, snapshot lama tidak pernah kosong
   }
+  if(lamaBaris > rows.length) sh.getRange(rows.length + 2, 1, lamaBaris - rows.length, HDR_SNAP.length).clearContent();   // sisa baris lama dihapus belakangan
 }
 function tulisLog_(ss, perubahan){
   if(!perubahan.length) return;
@@ -372,9 +372,11 @@ function cekPerubahan_(kirim, abaikanSenyap){
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const lama = bacaSnapshot_(ss), data = bacaSemua_(ss);
     const per = lama.ada ? bandingkan_(lama.map, data.records) : [];
+    if(kirim && !abaikanSenyap && !jamSenyap_()) kirimTertunda_();
     if(!lama.ada){
       tulisSnapshot_(ss, data.records, data.gagal, lama.map);
       if(kirim && abaikanSenyap) kirimTelegram_(susunPesan_([], data.records, true));
+      else if(kirim) kirimTelegram_('⚠ <b>BASELINE DIRESET</b>\nSnapshot kosong, jadi data hari ini disimpan ulang sebagai pembanding.\nPerubahan sebelum ini tidak terdeteksi. Pemantauan lanjut mulai run berikutnya.');
       return 0;
     }
     // jam senyap: laporan ditahan (snapshot tidak di-update, jadi terkirim saat jam senyap berakhir)
@@ -387,10 +389,16 @@ function cekPerubahan_(kirim, abaikanSenyap){
         ? '🔔 <b>PERUBAHAN LoP</b>\n<b>' + Object.keys(unik).length + ' LoP</b> berubah sekaligus (kemungkinan data massal/rapi-rapi sheet).\nDaftar lengkap ada di rangkuman jam ' + JAM_RANGKUMAN + '.00 dan dashboard › Update Terbaru.'
         : susunRealtime_(per);
       if(data.gagal.length) pesan += '\n⚠ Sumber gagal dibaca: ' + data.gagal.join(', ');
-      if(kirim) kirimTelegram_(pesan); else Logger.log(pesan);
+      if(kirim){ try{ kirimTelegram_(pesan); }catch(e){ simpanTertunda_(pesan); Logger.log('Telegram gagal, ditunda: ' + e.message); } } else Logger.log(pesan);
     }
     return per.length;
   } finally { lock.releaseLock(); }
+}
+/** Pesan yang gagal terkirim disimpan, dicoba lagi di run berikutnya (perubahan tidak hilang). */
+function simpanTertunda_(pesan){ const p = PropertiesService.getScriptProperties(); p.setProperty('TERTUNDA', ((p.getProperty('TERTUNDA') || '') + '\n\n' + pesan).slice(-8000)); }
+function kirimTertunda_(){
+  const p = PropertiesService.getScriptProperties(), t = p.getProperty('TERTUNDA'); if(!t) return;
+  try{ kirimTelegram_('🔁 <b>Pesan tertunda</b>\n' + t.trim()); p.deleteProperty('TERTUNDA'); }catch(e){ Logger.log('Masih gagal kirim tertunda: ' + e.message); }
 }
 /** TRIGGER tiap N menit: kirim hanya kalau ada LoP yang berubah. */
 function cekPerubahan(){ cekPerubahan_(true, false); }
