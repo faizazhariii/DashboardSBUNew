@@ -653,6 +653,12 @@
   #pt3fhKpiRow .kpi{padding:8px 12px;} #pt3fhKpiRow .kpi-label{margin-bottom:2px;} #pt3fhKpiRow .kpi-value{font-size:19px;}
   #pt3fhProgressFlow .flow-chevron{padding-top:8px;padding-bottom:8px;} #pt3fhProgressFlow .flow-chevron-value{font-size:18px;}
   #pt3fhProgressFlow{margin-top:10px;}
+  #pt3maiStaleAlertBar{padding:6px 12px !important;margin-top:10px !important;font-size:12px !important;border-radius:8px !important;}
+  #pt3maiStaleAlertBar button{padding:4px 10px !important;font-size:11px !important;}
+  #pt3maiKpiRow{margin-top:12px;gap:10px;}
+  #pt3maiKpiRow .kpi{padding:8px 12px;} #pt3maiKpiRow .kpi-label{margin-bottom:2px;} #pt3maiKpiRow .kpi-value{font-size:19px;}
+  #pt3maiProgressFlow .flow-chevron{padding-top:8px;padding-bottom:8px;} #pt3maiProgressFlow .flow-chevron-value{font-size:18px;}
+  #pt3maiProgressFlow{margin-top:10px;}
 
   /* ===== Sidebar profesional ===== */
   .page-tabs{padding:76px 12px 14px;gap:1px;background:linear-gradient(180deg,#0A1B33 0%,#0D2748 55%,#0B2140 100%);}
@@ -2034,6 +2040,203 @@
 
 
 
+    <div id="pagePt3Mai" style="display:none;">
+
+    <div id="pt3maiErrorState" class="state-msg" style="display:none;">
+      <p>⚠ <span id="pt3maiErrDetail"></span></p>
+    </div>
+
+    <div id="pt3maiDashboard" style="display:none;">
+      <div id="pt3maiPptCaptureArea">
+      <div class="section" style="margin-top:0;padding-bottom:0;">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <span class="kpi-sub" style="margin:0;">Data sheet MAI (semua periode — sheet tidak punya kolom tanggal order).</span>
+          <select id="pt3maiBranchPageFilter" class="period-select capture-hide" style="margin-left:8px;">
+            <option value="">Semua Branch</option>
+          </select>
+          <button type="button" class="capture-hide wo-jump-btn" onclick="document.getElementById('pt3maiWorkOrderSection').scrollIntoView({behavior:'smooth',block:'start'})">📋 Ke Daftar Work Order</button>
+          <button type="button" class="capture-hide ppt-capture-btn" id="pt3maiPptCaptureBtn" title="Capture untuk PPT">📷</button>
+        </div>
+      </div>
+
+      <div class="kpi-row" id="pt3maiKpiRow"></div>
+
+      <div id="pt3maiStaleAlertBar" class="stale-alert-bar" style="display:none;"></div>
+
+
+      <div class="section">
+        <p class="section-title">Breakdown Status Lapangan</p>
+        <p class="section-desc">Jumlah order berdasarkan tahapan status saat ini. <span class="capture-hide">Klik kotak/panah untuk lihat detail order-nya.</span></p>
+        <div class="flow-chevron-row" id="pt3maiProgressFlow"></div>
+
+        <div id="pt3maiStageDetailWrap" class="capture-hide" style="display:none;margin-top:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <p class="section-title" style="font-size:14px;margin:0;" id="pt3maiStageDetailTitle"></p>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="ppt-capture-btn capture-hide" id="pt3maiStageDetailCaptureBtn" title="Capture untuk PPT">📷</button>
+              <button type="button" class="download-lanjut-btn capture-hide" id="pt3maiStageDetailCloseBtn" style="width:auto;padding:7px 14px;border-top:none;border-radius:6px;">✕ Tutup</button>
+            </div>
+          </div>
+          <div class="table-card">
+            <table class="bordered-table">
+              <thead>
+                <tr id="pt3maiStageDetailHead">
+                  <th class="sortable" data-field="id">ID</th>
+                  <th class="sortable" data-field="site">Nama LOP</th>
+                  <th class="sortable" data-field="branch">Branch</th>
+                  <th class="sortable" data-field="sto">STO</th>
+                  <th class="sortable" data-field="status">Status</th>
+                  <th class="sortable" data-field="tgl">Tgl Order</th>
+                  <th class="sortable" data-field="detailstatus">DETAIL STATUS</th>
+                  <th class="sortable" data-field="komitmengolive">KOMITMEN GOLIVE</th>
+                </tr>
+              </thead>
+              <tbody id="pt3maiStageDetailBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+
+        <div id="pt3maiKomitmenCaptureArea" style="background:#fff;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:18px;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+          <p class="section-title" style="font-size:14px;margin:0;">Komitmen Golive Bulan Ini</p>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <select id="pt3maiCommitMonth" class="period-select capture-hide"></select>
+            <button type="button" class="ppt-capture-btn capture-hide" id="pt3maiKomitmenCaptureBtn" title="Capture Komitmen + Tren untuk broadcast">📷</button>
+          </div>
+        </div>
+        <div class="table-card" style="overflow-x:auto;">
+          <table class="pivot-table">
+            <thead><tr id="pt3maiCommitPivotHead"></tr></thead>
+            <tbody id="pt3maiCommitTableBody"></tbody>
+          </table>
+        </div>
+
+        <p class="section-title" style="font-size:14px;margin-top:18px;" id="pt3maiKomitmenTrendTitle">Tren Harian Komitmen Golive</p>
+        <div class="table-card trend-chart-card">
+          <div style="height:280px;"><canvas id="pt3maiKomitmenTrendChart"></canvas></div>
+        </div>
+
+        <p class="section-title" style="font-size:13px;margin-top:14px;">Resume Overdue — Komitmen Golive Terlewat <span class="kpi-sub" id="pt3maiOverdueCount" style="font-weight:500;"></span></p>
+        <p class="section-desc">Order yang tanggal Komitmen Golive-nya udah lewat hari ini, tapi belum Golive/Uji Terima/Rekon.</p>
+        <div class="table-card" style="overflow-x:auto;">
+          <table class="mbb-report-table">
+            <thead>
+              <tr>
+                <th>ID</th><th>Branch</th><th>STO</th><th>Nama LOP</th><th>Status</th>
+                <th>Komitmen Golive</th><th>Telat (hari)</th><th>Detail Status</th>
+              </tr>
+            </thead>
+            <tbody id="pt3maiOverdueTableBody"></tbody>
+          </table>
+        </div>
+        </div>
+
+      </div>
+
+      <div class="section">
+        <p class="section-title">Pivot Branch × Status</p>
+        <p class="section-desc">Jumlah order per branch, dipecah per tahapan status.</p>
+        <div class="table-card" style="overflow-x:auto;">
+          <table class="pivot-table">
+            <thead>
+              <tr id="pt3maiPivotBranchHead"></tr>
+            </thead>
+            <tbody id="pt3maiPivotBranchBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+
+      </div>
+
+      <div class="section" id="pt3maiExtraSection">
+        <p class="section-title" data-ic="🏅">Performa per Branch / Batch / Prioritas / Sub Status</p>
+        <p class="section-desc">Ringkasan jumlah order, Port Plan, dan capaian per kelompok. Klik angka untuk memfilter Daftar Work Order.</p>
+        <div class="wo-quick" id="pt3maiPerfTabs" style="margin-bottom:8px;">
+          <button type="button" class="on" data-g="branch">Branch</button>
+          <button type="button" data-g="batch">Batch Program</button>
+          <button type="button" data-g="prio">Prioritas TSEL</button>
+          <button type="button" data-g="sub">Sub Status</button>
+        </div>
+        <div class="wo-scroll" style="max-height:340px;"><table class="wo-table" id="pt3maiPerfTable"><thead><tr id="pt3maiPerfHead"></tr></thead><tbody id="pt3maiPerfBody"></tbody></table></div>
+
+        <p class="section-title" style="margin-top:18px;" data-ic="⏳">Top 10 Order OGP Paling Lama Tanpa Update</p>
+        <p class="section-desc">Order OGP dengan log DETAIL STATUS terakhir paling lama. Klik baris untuk memfilter ke order tersebut.</p>
+        <div class="wo-scroll" style="max-height:340px;"><table class="wo-table"><thead><tr><th>ID</th><th>Nama LOP</th><th>Branch</th><th>Status</th><th>Waspang</th><th>Jarak Update</th><th>Detail Status</th></tr></thead><tbody id="pt3maiTopStaleBody"></tbody></table></div>
+      </div>
+
+      <div class="section">
+        <p class="section-title">Laporan All Order PT3 MAI</p>
+        <p class="section-desc">Rekap per region (satuan PORT PLAN): Order, Drop, Kendala, FI, GL, OGP, breakdown drop, progres per batch, durasi tahapan, komitmen, dan run rate.</p>
+        <div class="capture-hide" style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+          <button type="button" class="ppt-capture-btn" id="pt3maiReportCaptureBtn" title="Capture untuk PPT">📷</button>
+          
+        </div>
+        <div id="pt3maiReportCaptureArea"></div>
+      </div>
+
+      <div class="section">
+        <p class="section-title">Breakdown OGP</p>
+        <p class="section-desc">Sebaran order OGP per status &amp; sub status. Klik satu baris untuk memfilter Daftar Work Order.</p>
+        <div class="ogp-grid">
+          <div class="ogp-card"><div class="ogp-h">Berdasarkan Status</div><div id="pt3maiOgpStatusBars"></div></div>
+          <div class="ogp-card"><div class="ogp-h">Berdasarkan Sub Status</div><div id="pt3maiOgpSubBars"></div></div>
+        </div>
+      </div>
+
+      <div class="section" id="pt3maiWorkOrderSection">
+        <p class="section-title">Daftar Work Order PT3 MAI</p>
+        <p class="section-desc">Klik ikon ⇅ di header untuk urutkan, ikon ▽ untuk filter per kolom. Klik baris untuk lihat detail lengkap.</p>
+        <div id="pt3maiActiveFilterBadge" class="active-filter-badge" style="display:none;"></div>
+        <div class="wo-summary" id="pt3maiWoSummary"></div>
+        <div class="wo-quick" id="pt3maiQuick">
+          <span class="wo-ql">Tampilkan:</span>
+          <button type="button" class="on" data-q="all">Semua</button>
+          <button type="button" data-q="komit">✅ Berkomitmen</button>
+          <button type="button" data-q="nokomit">Belum Komitmen</button>
+          <span class="wo-sep"></span>
+          <button type="button" data-q="ogp">🔵 OGP</button>
+          <button type="button" data-q="golive">🟢 Golive</button>
+          <button type="button" data-q="drop">🔴 Drop</button>
+          <span class="wo-sep"></span>
+          <button type="button" data-q="late">⚠ Komitmen Terlewat</button>
+          <button type="button" data-q="stale">⏱ Belum Update &gt;25 hari</button>
+        </div>
+        <div class="wo-toolbar">
+          <input type="text" id="pt3maiSearchInput" placeholder="🔎 Cari ID / Nama LOP / STO / Waspang...">
+          <span class="count" id="pt3maiResultCount"></span>
+          <div class="wo-chips" id="pt3maiColChips"></div>
+          <div class="wo-tools">
+            <select id="pt3maiPageSizeSel" class="period-select" title="Baris per halaman"><option value="0" selected>Semua data</option><option value="25">25 baris</option><option value="50">50 baris</option><option value="100">100 baris</option></select>
+            <button type="button" class="wo-btn" id="pt3maiColsBtn">⚙ Kolom</button>
+            <button type="button" class="wo-btn" id="pt3maiDensityBtn" title="Ubah kerapatan baris">↕ Rapat</button>
+            <button type="button" class="wo-btn" id="pt3maiResetFilterBtn">✕ Reset Filter</button>
+            <button type="button" class="download-btn" id="pt3maiDownloadBtn" style="margin:0;">📥 Download CSV</button>
+          </div>
+        </div>
+        <div class="wo-scroll" id="pt3maiWoScroll">
+          <table class="wo-table" id="pt3maiWoTable">
+            <thead><tr id="pt3maiTableHead"></tr></thead>
+            <tbody id="pt3maiTableBody"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span id="pt3maiPageInfo"></span>
+          <div style="margin-left:auto;display:flex;gap:8px;">
+            <button id="pt3maiPrevPage">← Sebelumnya</button>
+            <button id="pt3maiNextPage">Selanjutnya →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+
+
     <div id="pageLapPt2" style="display:none;">
 <div class="pt2-switch capture-hide"><span class="pt2-sw-t">PT2</span><button type="button" class="" onclick="switchTab('pt2')">📥 Feeding</button><button type="button" class="on" onclick="switchTab('lapPt2')">📋 Laporan All Order</button></div>
       <div id="lapPt2ReportCaptureArea">
@@ -2587,7 +2790,6 @@
     </div>
     <div id="pageUpd" style="display:none;"><div id="updHost"></div></div>
     <div id="pageBima" style="display:none;"><div id="bimaHost"></div></div>
-    <div id="pagePt3Mai" style="display:none;"><div id="maiHost"></div></div>
     <div id="pageMbbKml" style="display:none;"><div id="mbbKmlHost"></div></div>
     <div id="pageSto" style="display:none;"><div id="stoHost"></div></div>
     <div id="pageGolive" style="display:none;">
@@ -6178,7 +6380,7 @@ document.getElementById('tabBtnMbb').onclick = ()=> switchTab('mbb');
 document.getElementById('tabBtnMbbKml').onclick = ()=> { switchTab('mbbKml'); if(window.mbbKmlOpen) window.mbbKmlOpen(); };
 document.getElementById('tabBtnPt3').onclick = ()=> switchTab('pt3');
 document.getElementById('tabBtnPt3Fh').onclick = ()=> switchTab('pt3fh');
-document.getElementById('tabBtnPt3Mai').onclick = ()=> { switchTab('pt3mai'); if(window.maiOpen) window.maiOpen(); };
+document.getElementById('tabBtnPt3Mai').onclick = ()=> { switchTab('pt3mai'); if(window.pt3maiOpen) window.pt3maiOpen(); };
 document.getElementById('tabBtnLapPt2').onclick = ()=> switchTab('lapPt2');
 document.getElementById('tabBtnChecklist').onclick = ()=> switchTab('checklist');
 document.getElementById('tabBtnNeedOlt').onclick = ()=> switchTab('needOlt');
@@ -9024,7 +9226,7 @@ const _woEsc = t => String(t==null?'':t).replace(/[&<>"]/g, c=>({'&':'&amp;','<'
 const _woBlank = v => (v===''||v==null||v==='—') ? '(Kosong)' : v;
 
 (function(){ const m={'Breakdown Status Lapangan':'🧭','Performa per':'🏅','Top 10 Order':'⏳','Pivot Branch × Status':'📊','Komitmen Golive Bulan Ini':'🎯','Tren Harian Komitmen Golive':'📈','Resume Overdue':'⏰','Laporan All Order':'📑','Breakdown OGP':'🔎','Daftar Work Order':'📋'};
-  document.querySelectorAll('#pagePt3 .section-title, #pagePt3Fh .section-title').forEach(t=>{ const x=t.textContent.trim(); for(const k in m) if(x.indexOf(k)===0){ t.setAttribute('data-ic', m[k]); break; } }); })();
+  document.querySelectorAll('#pagePt3 .section-title, #pagePt3Fh .section-title, #pagePt3Mai .section-title').forEach(t=>{ const x=t.textContent.trim(); for(const k in m) if(x.indexOf(k)===0){ t.setAttribute('data-ic', m[k]); break; } }); })();
 let pt3Hidden = new Set(); try{ pt3Hidden = new Set(JSON.parse(localStorage.getItem('pt3ta_hidden_cols')||'[]')); }catch(e){}
 function pt3VisCols(){ return PT3_COLS.filter(c=>!pt3Hidden.has(c.k)); }
 function pt3SetupFilters(){
@@ -9431,6 +9633,7 @@ const oloFilterCtl = makeAdvancedFilterController('oloWorkOrderSection', 'oloAct
 const mbbFilterCtl = makeAdvancedFilterController('mbbWorkOrderSection', 'mbbActiveFilterBadge', ()=>mbbRenderTable(), ()=>{ mbbCurrentPage = 1; });
 const pt3FilterCtl = makeAdvancedFilterController('pt3WorkOrderSection', 'pt3ActiveFilterBadge', ()=>pt3RenderTable(), ()=>{ pt3CurrentPage = 1; });
 const pt3fhFilterCtl = makeAdvancedFilterController('pt3fhWorkOrderSection', 'pt3fhActiveFilterBadge', ()=>pt3fhRenderTable(), ()=>{ pt3fhCurrentPage = 1; });
+const pt3maiFilterCtl = makeAdvancedFilterController('pt3maiWorkOrderSection', 'pt3maiActiveFilterBadge', ()=>pt3maiRenderTable(), ()=>{ pt3maiCurrentPage = 1; });
 
 /* Pasang event delegation di sebuah container: klik <td class="clickable-cell" data-flt="...JSON...">
    akan langsung menerapkan filter ke controller yang sesuai. predicateBuilder(spec) mengubah
@@ -10950,6 +11153,1199 @@ if(pt3fhReportCaptureBtn) pt3fhReportCaptureBtn.onclick = ()=> captureAreaForPpt
 
 pt3fhLoadDataAuto();
 
+/* ===== PT3 MAI (klon FH, sumber sheet MAI) ===== */
+let pt3maiRows = [];
+let pt3maiHeaderMap = {};
+let pt3maiAGG = null;
+let pt3maiCurrentPage = 1;
+let pt3maiSortField = null;
+let pt3maiSortDir = 'asc';
+const PT3MAI_PAGE_SIZE = 15;
+let pt3maiPeriodMode = 'ytd';
+let pt3maiMtdMonth = new Date().getMonth();
+let pt3maiMtdYear = new Date().getFullYear();
+let pt3maiCommitMonth = new Date().getMonth();
+
+function pt3maiNormKey(s){ return _nkMemo(s); }
+function pt3maiGet(row, name){
+  const key = pt3maiHeaderMap[pt3maiNormKey(name)];
+  if(key === undefined) return '';
+  const v = row[key];
+  return (v === undefined || v === null) ? '' : v.toString().trim();
+}
+function pt3maiParseNum(str){
+  if(!str) return 0;
+  const n = parseFloat(str.toString().replace(/[,Rp\s]/g,'').replace(/\.(?=\d{3})/g,''));
+  return isNaN(n) ? 0 : n;
+}
+function pt3maiRowStatusLabel(row){
+  return pt3maiGet(row,'Status') || 'Tidak Diketahui';
+}
+function pt3maiIsDrop(row){
+  return /^\s*0\b/.test(pt3maiGet(row,'Status')||'');
+}
+function pt3maiIsGolive(row){
+  // Sheet sheet MAI tidak punya kolom STATUS GOLIVE, jadi ambil langsung
+  // dari teks Status (GOLIVE / UJI TERIMA / REKON semua dianggap sudah golive).
+  const stage = hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase();
+  return stage === 'GOLIVE' || stage === 'UJI TERIMA' || stage === 'REKON';
+}
+function pt3maiCategory(row){
+  if(pt3maiIsDrop(row)) return 'drop';
+  // Uji Terima dianggap sudah GL, walau kolom STATUS GOLIVE belum ke-update
+  if(hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase() === 'UJI TERIMA') return 'golive';
+  if(pt3maiIsGolive(row)) return 'golive';
+  return 'ogp';
+}
+function pt3maiStageSortIndex(rawLabel){
+  const m = (rawLabel||'').match(/^\s*(\d+)/);
+  return m ? parseInt(m[1]) : 999;
+}
+
+/* Urutan resmi status PT3 MAI, dipakai buat sortir tabel-tabel yang menampilkan
+   Status sebagai baris/kolom (bukan cuma andalin angka depan teks). */
+const PT3MAI_STAGE_RANK = {
+  'AANWIJZING':1, 'DONE AANWIJZING':2, 'PERIZINAN':3, 'MATDEL':4, 'INSTALASI':5,
+  'FINISH INSTALASI':6, 'F. INSTALASI':6, 'GOLIVE':7, 'UJI TERIMA':8, 'REKON':9,
+};
+function pt3maiStageOrderIndex(label){
+  return PT3MAI_STAGE_RANK[(label||'').toUpperCase()] ?? 999;
+}
+
+/* Cari baris header beneran dengan mencocokkan ke nama-nama kolom yang kita
+   tahu pasti ada, bukan cuma nebak teks banner "JANGAN DI EDIT" doang —
+   biar tetap kebaca walau ada baris banner/kosong tambahan di atasnya. */
+function pt3maiDetectHeaderRow(data){
+  const KNOWN = ['ID-IHLD','NAMA LOP','STATUS','BRANCH FMC','KOMITMEN GOLIVE','PORT PLAN','SUB STATUS KONS'];
+  let bestIdx = 0, bestScore = -1;
+  for(let i = 0; i < Math.min(6, data.length); i++){
+    const rowUpper = (data[i]||[]).map(c => (c||'').toString().trim().toUpperCase());
+    const score = KNOWN.filter(k => rowUpper.includes(k)).length;
+    if(score > bestScore){ bestScore = score; bestIdx = i; }
+  }
+  return bestIdx;
+}
+
+function pt3maiProcessCSVText(text){
+  const parsed = Papa.parse(text, { header:false, skipEmptyLines:true });
+  const data = parsed.data;
+  if(data.length < 2){ pt3maiShowError('File CSV kosong atau formatnya tidak sesuai.'); return; }
+
+  const headerRowIdx = pt3maiDetectHeaderRow(data);
+  const headers = data[headerRowIdx];
+  pt3maiHeaderMap = {};
+  headers.forEach((h,i)=>{ pt3maiHeaderMap[pt3maiNormKey(h)] = i; });
+
+  pt3maiRows = data.slice(headerRowIdx + 1)
+    .map(r=>{ const o={}; headers.forEach((h,i)=>{ o[i]=r[i]; }); return o; })
+    .filter(r => Object.values(r).some(v => (v||'').toString().trim() !== ''));
+  /* sheet MAI memuat juga region lain (Sumbagteng) — dashboard ini khusus Sumbagut, dan baris non-LoP (tanpa ID) dibuang */
+  { const ri = pt3maiHeaderMap[pt3maiNormKey('REGION FMC')], ii = pt3maiHeaderMap[pt3maiNormKey('ID-IHLD')];
+    pt3maiRows = pt3maiRows.filter(r => /^\d{5,}$/.test(String(r[ii]||'').trim()) && (ri === undefined || String(r[ri]||'').toUpperCase().includes('SUMBAGUT'))); }
+
+  if(pt3maiRows.length === 0){ pt3maiShowError('Tidak ada baris data yang valid ditemukan di CSV ini.'); return; }
+
+  document.getElementById('pt3maiErrorState').style.display = 'none';
+  document.getElementById('pt3maiDashboard').style.display = 'block';
+  try{
+    pt3maiBuildDashboard();
+  }catch(err){
+    console.error('pt3maiBuildDashboard error:', err);
+    pt3maiShowError('Gagal render dashboard: ' + err.message);
+  }
+}
+
+function pt3maiShowError(msg){
+  document.getElementById('pt3maiDashboard').style.display = 'none';
+  document.getElementById('pt3maiErrorState').style.display = 'block';
+  document.getElementById('pt3maiErrDetail').textContent = msg;
+}
+
+const PT3MAI_CSV_URLS = [
+  "https://docs.google.com/spreadsheets/d/1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k/gviz/tq?tqx=out:csv&gid=0",
+  "https://docs.google.com/spreadsheets/d/1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k/export?format=csv&gid=0"
+];
+
+async function pt3maiLoadDataAuto(){
+  let lastErr = null;
+  for(const url of PT3MAI_CSV_URLS){
+    try{
+      const res = await universalFetch(url, {cache:'no-store'});
+      if(!res.ok){ lastErr = new Error('HTTP ' + res.status); continue; }
+      const text = await res.text();
+      if(!text || text.trim().length === 0 || text.trim().startsWith('<')){ lastErr = new Error('Respons kosong/bukan CSV'); continue; }
+      pt3maiProcessCSVText(text);
+      return;
+    }catch(err){ lastErr = err; }
+  }
+  if(pt3maiRows.length === 0){
+    pt3maiShowError('Auto-fetch gagal: ' + (lastErr ? lastErr.message : 'tidak diketahui'));
+  }
+}
+
+/* PT3 MAI tidak punya kolom "Tgl Order", jadi tidak ada filter YTD/MTD — selalu semua data. */
+let pt3maiBranchPageFilter = []; // '' = semua branch; kalau diisi, filter SELURUH halaman (KPI/chart/pivot/tabel)
+
+function pt3maiGetPeriodRows(){
+  let baseRows = pt3maiRows;
+  if(pt3maiBranchPageFilter.length){
+    baseRows = baseRows.filter(row => pt3maiBranchPageFilter.includes(pt3maiGet(row,'BRANCH FMC')||'Tidak Diketahui'));
+  }
+  return baseRows;
+}
+function pt3maiSetupPeriodFilter(){
+  /* no-op: sheet sheet MAI tidak punya kolom tanggal order buat filter periode */
+}
+function pt3maiSetupBranchPageFilter(){
+  const sel = document.getElementById('pt3maiBranchPageFilter');
+  if(!sel) return;
+  if(sel.dataset.wired) return; // cuma isi opsi & wire sekali
+  sel.dataset.wired = '1';
+  const branches = [...new Set(pt3maiRows.map(r => pt3maiGet(r,'BRANCH FMC') || 'Tidak Diketahui'))].sort();
+  branches.forEach(b=>{
+    const opt = document.createElement('option');
+    opt.value = b; opt.textContent = b;
+    sel.appendChild(opt);
+  });
+  sel.onchange = ()=>{
+    pt3maiBranchPageFilter = msVals('pt3maiBranchPageFilter');
+    pt3maiBuildDashboard();
+  };
+  msUpgrade('pt3maiBranchPageFilter');
+}
+
+function pt3maiBuildDashboard(){
+  pt3maiSetupPeriodFilter();
+  pt3maiSetupBranchPageFilter();
+  const baseRows = pt3maiGetPeriodRows();
+
+  const statusAgg = {};
+  const branchAgg = {};
+  let totalPort = 0;
+
+  baseRows.forEach(row=>{
+    const port = pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+    const status = pt3maiRowStatusLabel(row);
+    statusAgg[status] = (statusAgg[status]||0) + port;
+    const branch = pt3maiGet(row,'BRANCH FMC') || 'Tidak Diketahui';
+    branchAgg[branch] = (branchAgg[branch]||0) + port;
+    totalPort += port;
+  });
+
+  pt3maiAGG = { statusAgg, branchAgg, rows: baseRows, totalCount: totalPort };
+
+  pt3maiRenderKPIs();
+  pt3maiRenderProgressChart();
+  pt3maiRenderPivotBranch();
+  {
+    const pt3maiOgpRows = pt3maiAGG.rows.filter(r=>pt3maiCategory2(r)==='ogp');
+    pt3maiRenderOgpBars('pt3maiOgpStatusBars', pt3maiOgpRows, r=> hemStripStatusPrefix(pt3maiRowStatusLabel(r)).toUpperCase(), 'Status');
+    pt3maiRenderOgpBars('pt3maiOgpSubBars', pt3maiOgpRows, r=> pt3maiGet(r,'SUB STATUS KONS') || 'Tidak Diketahui', 'Sub Status');
+  }
+  pt3maiRenderAllOrderReport();
+  try{ pt3maiRenderExtra(); }catch(e){ console.warn('fh extra', e); }
+  try{ pt3maiRenderStaleAlert(); }catch(e){ console.warn('fh stale', e); }
+  pt3maiSetupCommitDropdown();
+  pt3maiSetupFilters();
+  pt3maiSetupSortableHeaders();
+  pt3maiCurrentPage = 1;
+  pt3maiRenderTable();
+  pt3maiHideStageDetail();
+  renderKomitmenTrendChart('pt3maiKomitmenTrendChart', null, pt3maiRows, pt3maiGet, 'KOMITMEN GOLIVE', (row)=> pt3maiCategory(row), pt3maiFilterCtl, 'pt3maiKomitmenTrendTitle');
+  renderOverdueTable('pt3maiOverdueTableBody', 'pt3maiOverdueCount', pt3maiAGG.rows, pt3maiGet, pt3maiCategory);
+  try{ renderResumePT3MAI(); }catch(e){ console.warn('resume fh', e); }
+  try{ renderResumePT3Gab(); }catch(e){ console.warn('resume gab', e); }
+}
+
+const PT3MAI_CATEGORY_LABELS = { all:'All Order', drop:'Drop', golive:'Golive', ogp:'OGP' };
+
+function pt3maiRenderKPIs(){
+  const cat = { drop:0, golive:0, ogp:0 };
+  pt3maiAGG.rows.forEach(row=>{ cat[pt3maiCategory(row)] += pt3maiParseNum(pt3maiGet(row,'PORT PLAN')); });
+  const total = pt3maiAGG.totalCount || 1;
+  const pct = (n)=> total ? Math.round(n/total*100)+'%' : '0%';
+
+  const kpis = [
+    { key:'all', label:'All Order', value: pt3maiAGG.totalCount.toLocaleString('id-ID'), pctText:null, color:'var(--cyan)' },
+    { key:'drop', label:'Drop', value: cat.drop.toLocaleString('id-ID'), pctText:pct(cat.drop), color:'var(--red)' },
+    { key:'golive', label:'Golive', value: cat.golive.toLocaleString('id-ID'), pctText:pct(cat.golive), color:'var(--emerald)' },
+    { key:'ogp', label:'OGP', value: cat.ogp.toLocaleString('id-ID'), pctText:pct(cat.ogp), color:'var(--text-faint)' },
+  ];
+  document.getElementById('pt3maiKpiRow').innerHTML = kpis.map(k=>`
+    <div class="kpi clickable" data-category="${k.key}">
+      <div class="accent" style="background:${k.color}"></div>
+      <p class="kpi-label">${k.label}</p>
+      <p class="kpi-value">${k.value}${k.pctText ? `<span class="kpi-pct">${k.pctText}</span>` : ''}</p>
+    </div>`).join('');
+
+  document.querySelectorAll('#pt3maiKpiRow .kpi.clickable').forEach(card=>{
+    card.onclick = ()=>{
+      const key = card.dataset.category;
+      const matching = key === 'all' ? pt3maiAGG.rows : pt3maiAGG.rows.filter(r => pt3maiCategory(r) === key);
+      pt3maiShowStageDetail(PT3MAI_CATEGORY_LABELS[key], matching, card, '#pt3maiKpiRow .kpi.clickable');
+    };
+  });
+}
+
+function pt3maiRenderProgressChart(){
+  // Tampilkan tahap proses (tanpa Drop)
+  const flowAgg = {};
+  Object.entries(pt3maiAGG.statusAgg).forEach(([label,count])=>{
+    if(!/^\s*0\b/.test(label)) flowAgg[label] = count;
+  });
+  const el = document.getElementById('pt3maiProgressFlow');
+  if(!el) return;
+  const entries = Object.entries(flowAgg).sort((a,b)=> pt3maiStageSortIndex(a[0]) - pt3maiStageSortIndex(b[0]));
+  if(entries.length === 0){ el.innerHTML = '<p class="kpi-sub">Belum ada data.</p>'; return; }
+  const n = entries.length;
+  el.innerHTML = entries.map(([label, count], i)=>{
+    const hue = Math.round(200 + (i * (250 / Math.max(n-1,1))));
+    const color = `hsl(${hue % 360}, 42%, 38%)`;
+    const cleanLabel = hemStripStatusPrefix(label);
+    return `
+    <div class="flow-chevron" style="background:${color}" data-raw-label="${label.replace(/"/g,'&quot;')}">
+      <div class="flow-chevron-label">${cleanLabel}</div>
+      <div class="flow-chevron-value">${count.toLocaleString('id-ID')}</div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.flow-chevron').forEach(box=>{
+    box.onclick = ()=>{
+      const rawLabel = box.dataset.rawLabel;
+      const matching = pt3maiAGG.rows.filter(r => pt3maiRowStatusLabel(r) === rawLabel);
+      pt3maiShowStageDetail(hemStripStatusPrefix(rawLabel), matching, box, '#pt3maiProgressFlow .flow-chevron');
+    };
+  });
+}
+
+const pt3maiStageDetail = makeStageDetailController('pt3mai', [
+  { field:'id', get: r => pt3maiGet(r,'ID-IHLD') },
+  { field:'site', name:true, get: r => pt3maiGet(r,'NAMA LOP') },
+  { field:'branch', get: r => pt3maiGet(r,'BRANCH FMC') },
+  { field:'sto', get: r => pt3maiGet(r,'STO') },
+  { field:'status', get: r => pt3maiGet(r,'Status') },
+  { field:'tgl', get: r => pt3maiGet(r,'Tgl Order') },
+  { field:'detailstatus', get: r => pt3maiGet(r,'DETAIL STATUS') },
+  { field:'komitmengolive', get: r => pt3maiGet(r,'KOMITMEN GOLIVE') },
+]);
+function pt3maiShowStageDetail(title, matchingRows, activeEl, siblingSelector){
+  pt3maiStageDetail.show(title, matchingRows, activeEl, siblingSelector);
+}
+function pt3maiHideStageDetail(){
+  pt3maiStageDetail.hide();
+  document.querySelectorAll('#pt3maiKpiRow .kpi.clickable, #pt3maiProgressFlow .flow-chevron').forEach(x=>x.classList.remove('active'));
+}
+
+function pt3maiRenderPivotBranch(){
+  const headEl = document.getElementById('pt3maiPivotBranchHead');
+  const bodyEl = document.getElementById('pt3maiPivotBranchBody');
+  if(!headEl || !bodyEl) return;
+
+  const rows = pt3maiAGG.rows || [];
+  const stagesPresent = new Set();
+  rows.forEach(r => stagesPresent.add(pt3GlStage(pt3maiRowStatusLabel(r))));
+  const columns = [...stagesPresent].sort((a,b)=> pt3maiStageOrderIndex(a) - pt3maiStageOrderIndex(b));
+
+  const pivot = {};
+  const branchTotals = {};
+  rows.forEach(row=>{
+    const branch = pt3maiGet(row,'BRANCH FMC') || 'Tidak Diketahui';
+    const stage = pt3GlStage(pt3maiRowStatusLabel(row));
+    const port = pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+    if(!pivot[branch]) pivot[branch] = {};
+    pivot[branch][stage] = (pivot[branch][stage]||0) + port;
+    branchTotals[branch] = (branchTotals[branch]||0) + port;
+  });
+  const branches = Object.keys(pivot).sort((a,b)=> branchTotals[b]-branchTotals[a]);
+
+  if(branches.length === 0 || columns.length === 0){
+    headEl.innerHTML = `<th>Branch</th><th>Total</th>`;
+    bodyEl.innerHTML = `<tr><td colspan="2" style="text-align:center;padding:24px;">Belum ada data.</td></tr>`;
+    return;
+  }
+
+  headEl.innerHTML = `<th class="pivot-sticky-col">Branch</th>` + columns.map(c=>`<th>${c}</th>`).join('') + `<th>Total</th><th>% Achievement</th>`;
+
+  const achievementStages = ['GOLIVE'];
+  const colTotals = Object.fromEntries(columns.map(c=>[c,0]));
+  let grandTotal = 0;
+  let grandAchievement = 0;
+  bodyEl.innerHTML = branches.map(b=>{
+    const rowTotal = branchTotals[b] || 0;
+    grandTotal += rowTotal;
+    const achievementSum = achievementStages.reduce((s,st)=> s + (pivot[b][st]||0), 0);
+    grandAchievement += achievementSum;
+    const achievementPct = rowTotal ? (achievementSum/rowTotal*100) : 0;
+    const cells = columns.map(c=>{
+      const v = (pivot[b][c]||0);
+      colTotals[c] += v;
+      const spec = JSON.stringify({branch:b, stage:c, label:`${b} — ${c}`}).replace(/"/g,'&quot;');
+      const clickable = v ? `clickable-cell" data-flt="${spec}` : '';
+      return `<td class="${clickable}">${v ? v.toLocaleString('id-ID') : '—'}</td>`;
+    }).join('');
+    return `<tr><td class="name pivot-sticky-col">${b}</td>${cells}<td><strong>${rowTotal.toLocaleString('id-ID')}</strong></td><td>${achievementPct.toFixed(1)}%</td></tr>`;
+  }).join('') + `
+    <tr class="pivot-total">
+      <td class="name pivot-sticky-col">TOTAL</td>
+      ${columns.map(c=>`<td>${colTotals[c].toLocaleString('id-ID')}</td>`).join('')}
+      <td>${grandTotal.toLocaleString('id-ID')}</td>
+      <td>${(grandTotal ? (grandAchievement/grandTotal*100) : 0).toFixed(1)}%</td>
+    </tr>`;
+
+
+  wireClickableCells('pt3maiPivotBranchBody', pt3maiFilterCtl, (spec)=>{
+    return row => (pt3maiGet(row,'BRANCH FMC')||'Tidak Diketahui') === spec.branch
+      && pt3GlStage(pt3maiRowStatusLabel(row)) === spec.stage;
+  });
+}
+
+/* ============================================================
+   Laporan All Order PT3 MAI (rekap PORT PLAN, ala PPT)
+   ============================================================ */
+function pt3maiRegionAbbr(row){
+  const r = pt3maiGet(row,'REGION FMC').toUpperCase();
+  if(r.includes('SUMBAGUT')) return 'SBU';
+  if(r.includes('SUMBAGTENG')) return 'SBT';
+  if(r.includes('SUMBAGSEL')) return 'SBS';
+  return r || 'LAINNYA';
+}
+function pt3maiStatusNum(row){
+  const m = (pt3maiGet(row,'Status')||'').match(/^\s*(\d+)/);
+  return m ? parseInt(m[1]) : -1;
+}
+/* drop | fi (finish instalasi, status 6) | gl (golive) | ogp (sisanya) */
+function pt3maiCategory2(row){
+  if(pt3maiIsDrop(row)) return 'drop';
+  // Uji Terima dianggap sudah GL, walau kolom STATUS GOLIVE belum ke-update jadi "GOLIVE"
+  const stage = hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase();
+  if(stage === 'UJI TERIMA') return 'gl';
+  if(pt3maiIsGolive(row)) return 'gl';
+  if(pt3maiStatusNum(row) === 6) return 'fi';
+  return 'ogp';
+}
+function pt3maiHasKendala(row){
+  return /kendala/i.test(pt3maiGet(row,'SUB STATUS KONS')||'');
+}
+function pt3maiBatchLabel(row){
+  const raw = pt3maiGet(row,'BATCH PROGRAM') || '';
+  const m = raw.match(/batch\s*([a-z0-9]+)/i);
+  return m ? m[1].toUpperCase() : (raw || 'LAINNYA');
+}
+
+/* Bikin <td> yang bisa diklik (kalau value truthy) buat filter lanjutan PT3 MAI. */
+function pt3maiMakeClickTd(val, display, spec){
+  if(!val) return `<td>${display}</td>`;
+  const s = JSON.stringify(spec).replace(/"/g,'&quot;');
+  return `<td class="clickable-cell" data-flt="${s}">${display}</td>`;
+}
+
+function pt3maiReportPredicateBuilder(spec){
+  if(spec.type === 'region_cat'){
+    return row=>{
+      if(pt3maiRegionAbbr(row) !== spec.region) return false;
+      if(spec.cat === 'order') return true;
+      if(spec.cat === 'kendala') return pt3maiCategory2(row) === 'ogp' && pt3maiHasKendala(row);
+      return pt3maiCategory2(row) === spec.cat;
+    };
+  }
+  if(spec.type === 'kendala'){
+    return row => pt3maiCategory2(row) === 'ogp' && pt3maiHasKendala(row)
+      && (pt3maiGet(row,'SUB STATUS KONS')||'Tidak Diketahui') === spec.sub
+      && pt3maiRegionAbbr(row) === spec.region;
+  }
+  if(spec.type === 'drop_sub'){
+    return row => pt3maiCategory2(row) === 'drop' && (pt3maiGet(row,'SUB STATUS KONS')||'Tidak Diketahui') === spec.sub
+      && pt3maiRegionAbbr(row) === spec.region;
+  }
+  if(spec.type === 'stage_batch'){
+    return row=>{
+      const c = pt3maiCategory2(row);
+      if(c !== 'ogp' && c !== 'fi') return false;
+      return hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase() === spec.stage && pt3maiBatchLabel(row) === spec.batch;
+    };
+  }
+  if(spec.type === 'komitmen_region'){
+    return row=>{
+      const d = parseDMY(pt3maiGet(row,'KOMITMEN GOLIVE'));
+      if(!d || d.getMonth() !== spec.month) return false;
+      return pt3maiRegionAbbr(row) === spec.region;
+    };
+  }
+  if(spec.type === 'komitmen_status'){
+    return row=>{
+      const d = parseDMY(pt3maiGet(row,'KOMITMEN GOLIVE'));
+      if(!d || d.getMonth() !== spec.month) return false;
+      return hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase() === spec.status;
+    };
+  }
+  return null;
+}
+
+function pt3maiRegionTableHTML(rows){
+  const regions = ['SBU','SBT','SBS'];
+  const regionsPresent = [...new Set(rows.map(r=>pt3maiRegionAbbr(r)))];
+  const finalRegions = regions.filter(r=>regionsPresent.includes(r)).concat(regionsPresent.filter(r=>!regions.includes(r)).sort());
+
+  const perRegion = {};
+  finalRegions.forEach(r=> perRegion[r] = {order:0, drop:0, kendala:0, fi:0, gl:0, ogp:0});
+  rows.forEach(row=>{
+    const region = pt3maiRegionAbbr(row);
+    if(!perRegion[region]) return;
+    const port = pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+    perRegion[region].order += port;
+    const cat = pt3maiCategory2(row);
+    if(cat === 'drop') perRegion[region].drop += port;
+    else if(cat === 'fi') perRegion[region].fi += port;
+    else if(cat === 'gl') perRegion[region].gl += port;
+    else{
+      perRegion[region].ogp += port;
+      if(pt3maiHasKendala(row)) perRegion[region].kendala += port;
+    }
+  });
+
+  let totOrder=0,totDrop=0,totKendala=0,totFi=0,totGl=0,totOgp=0;
+  const rowsHTML = finalRegions.map(r=>{
+    const d = perRegion[r];
+    totOrder+=d.order; totDrop+=d.drop; totKendala+=d.kendala; totFi+=d.fi; totGl+=d.gl; totOgp+=d.ogp;
+    const pct = d.order ? (d.gl/d.order*100).toLocaleString('id-ID',{maximumFractionDigits:0})+'%' : '—';
+    const pctOf = (n)=> d.order ? ` <span class="kpi-pct" style="font-size:11px;">(${Math.round(n/d.order*100)}%)</span>` : '';
+    return `<tr><td class="name">${r}</td>` +
+      pt3maiMakeClickTd(d.order, d.order.toLocaleString('id-ID'), {type:'region_cat', region:r, cat:'order', label:`${r} (Order)`}) +
+      pt3maiMakeClickTd(d.drop, d.drop?d.drop.toLocaleString('id-ID')+pctOf(d.drop):'—', {type:'region_cat', region:r, cat:'drop', label:`${r} (Drop)`}) +
+      pt3maiMakeClickTd(d.kendala, d.kendala?d.kendala.toLocaleString('id-ID')+pctOf(d.kendala):'—', {type:'region_cat', region:r, cat:'kendala', label:`${r} (Kendala)`}) +
+      pt3maiMakeClickTd(d.fi, d.fi?d.fi.toLocaleString('id-ID')+pctOf(d.fi):'—', {type:'region_cat', region:r, cat:'fi', label:`${r} (FI)`}) +
+      pt3maiMakeClickTd(d.gl, d.gl?d.gl.toLocaleString('id-ID')+pctOf(d.gl):'—', {type:'region_cat', region:r, cat:'gl', label:`${r} (GL)`}) +
+      pt3maiMakeClickTd(d.ogp, d.ogp?d.ogp.toLocaleString('id-ID')+pctOf(d.ogp):'—', {type:'region_cat', region:r, cat:'ogp', label:`${r} (OGP)`}) +
+      `<td>${pct}</td></tr>`;
+  }).join('');
+  const totPctOf = (n)=> totOrder ? ` <span class="kpi-pct" style="font-size:11px;">(${Math.round(n/totOrder*100)}%)</span>` : '';
+  const totPct = totOrder ? (totGl/totOrder*100).toLocaleString('id-ID',{maximumFractionDigits:0})+'%' : '—';
+  return `<table class="mbb-report-table">
+    <thead><tr><th>Region</th><th>Order</th><th>Drop</th><th>Kendala</th><th>FI</th><th>GL</th><th>OGP</th><th>%OA</th></tr></thead>
+    <tbody>${rowsHTML}
+      <tr class="total-row"><td class="name">TOTAL</td><td>${totOrder.toLocaleString('id-ID')}</td><td>${totDrop.toLocaleString('id-ID')}${totPctOf(totDrop)}</td><td>${totKendala.toLocaleString('id-ID')}${totPctOf(totKendala)}</td><td>${totFi.toLocaleString('id-ID')}${totPctOf(totFi)}</td><td>${totGl.toLocaleString('id-ID')}${totPctOf(totGl)}</td><td>${totOgp.toLocaleString('id-ID')}${totPctOf(totOgp)}</td><td>${totPct}</td></tr>
+    </tbody>
+  </table>`;
+}
+
+function pt3maiProgresBatchTableHTML(nyRows){
+  const pivot = {};
+  const batchesPresent = new Set();
+  const batchDurSum = {}; const batchDurCount = {};
+  nyRows.forEach(row=>{
+    const stage = hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase();
+    const batch = pt3maiBatchLabel(row);
+    batchesPresent.add(batch);
+    const port = pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+    if(!pivot[stage]) pivot[stage] = {};
+    pivot[stage][batch] = (pivot[stage][batch]||0) + port;
+    const dur = pt3maiParseNum(pt3maiGet(row,'Durasi order'));
+    batchDurSum[batch] = (batchDurSum[batch]||0) + dur;
+    batchDurCount[batch] = (batchDurCount[batch]||0) + 1;
+  });
+  const batches = [...batchesPresent].sort((a,b)=> a.localeCompare(b,'id',{numeric:true}));
+  const stages = Object.keys(pivot).sort((a,b)=> pt3maiStageOrderIndex(a) - pt3maiStageOrderIndex(b));
+  if(stages.length === 0 || batches.length === 0){
+    return `<p class="kpi-sub" style="text-align:center;">Belum ada data NY Golive.</p>`;
+  }
+  const colTotals = Object.fromEntries(batches.map(b=>[b,0]));
+  let grand = 0;
+  const rowsHTML = stages.map(stage=>{
+    let rowTotal = 0;
+    const cells = batches.map(b=>{
+      const v = pivot[stage][b]||0;
+      colTotals[b]+=v; rowTotal+=v;
+      return pt3maiMakeClickTd(v, v?v.toLocaleString('id-ID'):'—', {type:'stage_batch', stage, batch:b, label:`${stage} — Batch ${b}`});
+    }).join('');
+    grand += rowTotal;
+    return `<tr><td class="name">${stage}</td>${cells}<td><strong>${rowTotal.toLocaleString('id-ID')}</strong></td></tr>`;
+  }).join('');
+  const durRowHTML = batches.map(b=>{
+    const avg = batchDurCount[b] ? Math.round(batchDurSum[b]/batchDurCount[b]) : 0;
+    return `<td>${avg||'—'}</td>`;
+  }).join('');
+  return `<table class="mbb-report-table">
+    <thead><tr><th>Progres / Batch</th>${batches.map(b=>`<th>${b}</th>`).join('')}<th>Total</th></tr></thead>
+    <tbody>${rowsHTML}
+      <tr class="total-row"><td class="name">Total</td>${batches.map(b=>`<td>${colTotals[b].toLocaleString('id-ID')}</td>`).join('')}<td>${grand.toLocaleString('id-ID')}</td></tr>
+      <tr class="total-row" style="background:#3B5230 !important;"><td class="name">Durasi Order</td>${durRowHTML}<td>—</td></tr>
+    </tbody>
+  </table>`;
+}
+
+/* Avg durasi order (hari sejak Tgl Order) dikelompokkan per tahapan saat ini -
+   proxy "lama nongkrong" tiap tahap, karena sheet tidak simpan histori transisi tahap. */
+function pt3maiAvgTahapanTableHTML(nyRows){
+  const stageOrderPref = ['AANWIJZING','PERIZINAN','MATDEL','INSTALASI','F. INSTALASI'];
+  const sums = {}; const counts = {};
+  nyRows.forEach(row=>{
+    const stage = hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase();
+    if(stage === 'DONE AANWIJZING') return;
+    const dur = pt3maiParseNum(pt3maiGet(row,'Durasi order'));
+    sums[stage] = (sums[stage]||0) + dur;
+    counts[stage] = (counts[stage]||0) + 1;
+  });
+  const stages = Object.keys(sums).sort((a,b)=>{
+    const ia = stageOrderPref.indexOf(a), ib = stageOrderPref.indexOf(b);
+    return (ia===-1?999:ia)-(ib===-1?999:ib);
+  });
+  const rowsHTML = stages.map(s=>`<tr><td class="name">${s}</td><td>${Math.round(sums[s]/counts[s])} Hari</td></tr>`).join('');
+  return `<table class="mbb-report-table">
+    <thead><tr><th>Tahapan</th><th>Avg Durasi</th></tr></thead>
+    <tbody>${rowsHTML || '<tr><td colspan="2" style="text-align:center;">Belum ada data.</td></tr>'}</tbody>
+  </table>`;
+}
+
+function pt3maiDetailDropTableHTML(dropRows){
+  const regions = ['SBU','SBT','SBS'];
+  const regionsPresent = [...new Set(dropRows.map(r=>pt3maiRegionAbbr(r)))];
+  const finalRegions = regions.filter(r=>regionsPresent.includes(r)).concat(regionsPresent.filter(r=>!regions.includes(r)).sort());
+  const pivot = {};
+  dropRows.forEach(row=>{
+    const sub = pt3maiGet(row,'SUB STATUS KONS') || 'Tidak Diketahui';
+    const region = pt3maiRegionAbbr(row);
+    if(!pivot[sub]) pivot[sub] = {};
+    const port = pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+    pivot[sub][region] = (pivot[sub][region]||0) + port;
+  });
+  const subs = Object.keys(pivot).sort();
+  const colTotals = Object.fromEntries(finalRegions.map(r=>[r,0]));
+  let grand = 0;
+  const rowsHTML = subs.map(sub=>{
+    let rowTotal = 0;
+    const cells = finalRegions.map(r=>{
+      const v = pivot[sub][r]||0;
+      colTotals[r]+=v; rowTotal+=v;
+      return pt3maiMakeClickTd(v, v?v.toLocaleString('id-ID'):'—', {type:'drop_sub', sub, region:r, label:`${sub} (${r})`});
+    }).join('');
+    grand += rowTotal;
+    return `<tr><td class="name">${sub}</td>${cells}<td><strong>${rowTotal.toLocaleString('id-ID')}</strong></td></tr>`;
+  }).join('');
+  return `<table class="mbb-report-table">
+    <thead><tr><th>Status</th>${finalRegions.map(r=>`<th>${r}</th>`).join('')}<th>JLH</th></tr></thead>
+    <tbody>${rowsHTML || `<tr><td colspan="${finalRegions.length+2}" style="text-align:center;">Tidak ada data drop.</td></tr>`}
+      <tr class="total-row"><td class="name">Grand Total</td>${finalRegions.map(r=>`<td>${colTotals[r].toLocaleString('id-ID')}</td>`).join('')}<td>${grand.toLocaleString('id-ID')}</td></tr>
+    </tbody>
+  </table>`;
+}
+
+/* Kendala Breakdown: baris OGP yang SUB STATUS KONS-nya mengandung kata "Kendala",
+   dikelompokkan berdasarkan teks sub status itu sendiri (apa adanya) x Region. */
+function pt3maiKendalaBreakdownTableHTML(kendalaRows){
+  const regions = ['SBU','SBT','SBS'];
+  const regionsPresent = [...new Set(kendalaRows.map(r=>pt3maiRegionAbbr(r)))];
+  const finalRegions = regions.filter(r=>regionsPresent.includes(r)).concat(regionsPresent.filter(r=>!regions.includes(r)).sort());
+  const pivot = {};
+  kendalaRows.forEach(row=>{
+    const sub = pt3maiGet(row,'SUB STATUS KONS') || 'Tidak Diketahui';
+    const region = pt3maiRegionAbbr(row);
+    if(!pivot[sub]) pivot[sub] = {};
+    const port = pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+    pivot[sub][region] = (pivot[sub][region]||0) + port;
+  });
+  const subs = Object.keys(pivot).sort();
+  const colTotals = Object.fromEntries(finalRegions.map(r=>[r,0]));
+  let grand = 0;
+  const rowsHTML = subs.map(sub=>{
+    let rowTotal = 0;
+    const cells = finalRegions.map(r=>{
+      const v = pivot[sub][r]||0;
+      colTotals[r]+=v; rowTotal+=v;
+      return pt3maiMakeClickTd(v, v?v.toLocaleString('id-ID'):'—', {type:'kendala', sub, region:r, label:`${sub} (${r})`});
+    }).join('');
+    grand += rowTotal;
+    return `<tr><td class="name">${sub}</td>${cells}<td><strong>${rowTotal.toLocaleString('id-ID')}</strong></td></tr>`;
+  }).join('');
+  return `<table class="mbb-report-table">
+    <thead><tr><th>Kendala</th>${finalRegions.map(r=>`<th>${r}</th>`).join('')}<th>JLH</th></tr></thead>
+    <tbody>${rowsHTML || `<tr><td colspan="${finalRegions.length+2}" style="text-align:center;">Tidak ada kendala tercatat.</td></tr>`}
+      <tr class="total-row"><td class="name">Grand Total</td>${finalRegions.map(r=>`<td>${colTotals[r].toLocaleString('id-ID')}</td>`).join('')}<td>${grand.toLocaleString('id-ID')}</td></tr>
+    </tbody>
+  </table>`;
+}
+
+let pt3maiKomitmenPortMonth = new Date().getMonth();
+function pt3maiRenderKomitmenPortTable(){
+  const body = document.getElementById('pt3maiKomitmenPortTableBody');
+  if(!body || !pt3maiAGG) return;
+  const regions = ['SBU','SBT','SBS'];
+  const agg = {};
+  pt3maiAGG.rows.forEach(row=>{
+    const d = parseDMY(pt3maiGet(row,'KOMITMEN GOLIVE'));
+    if(!d || d.getFullYear() !== new Date().getFullYear() || d.getMonth() !== pt3maiKomitmenPortMonth) return;
+    const region = pt3maiRegionAbbr(row);
+    agg[region] = (agg[region]||0) + pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+  });
+  const regionsPresent = Object.keys(agg);
+  const finalRegions = regions.filter(r=>regionsPresent.includes(r)).concat(regionsPresent.filter(r=>!regions.includes(r)).sort());
+  let total = 0;
+  const rowsHTML = finalRegions.map(r=>{
+    total += agg[r]||0;
+    const val = agg[r]||0;
+    return `<tr><td class="name">${r}</td>${pt3maiMakeClickTd(val, val.toLocaleString('id-ID'), {type:'komitmen_region', region:r, month:pt3maiKomitmenPortMonth, label:`Komitmen GL — ${r}`})}</tr>`;
+  }).join('');
+  body.innerHTML = (rowsHTML || `<tr><td colspan="2" style="text-align:center;">Tidak ada komitmen.</td></tr>`)
+    + `<tr class="total-row"><td class="name">TOTAL</td><td>${total.toLocaleString('id-ID')}</td></tr>`;
+}
+function pt3maiSetupKomitmenPortDropdown(){
+  const sel = document.getElementById('pt3maiKomitmenPortMonth');
+  if(!sel) return;
+  if(sel.options.length === 0){
+    MONTH_NAMES_ID.forEach((name, idx)=>{
+      const opt = document.createElement('option');
+      opt.value = idx; opt.textContent = name;
+      sel.appendChild(opt);
+    });
+  }
+  sel.value = pt3maiKomitmenPortMonth;
+  sel.onchange = ()=>{
+    pt3maiKomitmenPortMonth = parseInt(sel.value);
+    pt3maiRenderKomitmenPortTable();
+    pt3maiRenderKomitmenStatusTable();
+  };
+  pt3maiRenderKomitmenPortTable();
+  pt3maiRenderKomitmenStatusTable();
+}
+
+/* Breakdown Status Komitmen GL PT3 MAI: order yang KOMITMEN GOLIVE-nya jatuh di
+   bulan terpilih (sama dengan dropdown di tabel Komitmen GL PORT), dikelompokkan
+   per Status, dijumlah PORT PLAN-nya. */
+function pt3maiRenderKomitmenStatusTable(){
+  const body = document.getElementById('pt3maiKomitmenStatusTableBody');
+  if(!body || !pt3maiAGG) return;
+  const matching = pt3maiAGG.rows.filter(row=>{
+    const d = parseDMY(pt3maiGet(row,'KOMITMEN GOLIVE'));
+    return d && d.getFullYear() === new Date().getFullYear() && d.getMonth() === pt3maiKomitmenPortMonth;
+  });
+  const statusAgg = {};
+  matching.forEach(row=>{
+    const label = hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase();
+    statusAgg[label] = (statusAgg[label]||0) + pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+  });
+  const entries = Object.entries(statusAgg).sort((a,b)=> pt3maiStageOrderIndex(a[0]) - pt3maiStageOrderIndex(b[0]));
+  let total = 0;
+  const rowsHTML = entries.map(([label,port])=>{
+    total += port;
+    return `<tr><td class="name">${label}</td>${pt3maiMakeClickTd(port, port.toLocaleString('id-ID'), {type:'komitmen_status', status:label, month:pt3maiKomitmenPortMonth, label:`Komitmen GL — ${label}`})}</tr>`;
+  }).join('');
+  body.innerHTML = (rowsHTML || `<tr><td colspan="2" style="text-align:center;padding:10px;">Tidak ada komitmen di bulan ini.</td></tr>`)
+    + `<tr class="total-row"><td class="name">TOTAL</td><td>${total.toLocaleString('id-ID')}</td></tr>`;
+}
+
+/* Hist = rata2 port golive/hari, 30 hari terakhir (dari TANGGAL GOLIVE).
+   Komt = total port yang masih perlu di-golive-kan (belum drop, belum golive,
+   punya komitmen di masa depan) dibagi sisa hari sampai komitmen terjauh. */
+function pt3maiComputeRunRate(){
+  const rows = pt3maiAGG.rows;
+  const now = new Date();
+  const cutoff = new Date(now); cutoff.setDate(cutoff.getDate()-30);
+  let histPort = 0;
+  rows.forEach(row=>{
+    if(!pt3maiIsGolive(row)) return;
+    const d = parseDMY(pt3maiGet(row,'TANGGAL GOLIVE'));
+    if(d && d >= cutoff && d <= now) histPort += pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+  });
+  const hist = Math.round(histPort/30);
+
+  let komtPort = 0; let maxCommit = null;
+  rows.forEach(row=>{
+    if(pt3maiIsDrop(row) || pt3maiIsGolive(row)) return;
+    const d = parseDMY(pt3maiGet(row,'KOMITMEN GOLIVE'));
+    if(d && d >= now){
+      komtPort += pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+      if(!maxCommit || d > maxCommit) maxCommit = d;
+    }
+  });
+  let komt = 0;
+  if(maxCommit){
+    const daysLeft = Math.max(1, Math.ceil((maxCommit - now)/86400000));
+    komt = Math.round(komtPort/daysLeft);
+  }
+  return { hist, komt };
+}
+
+let pt3maiReportWired = false;
+function pt3maiRenderAllOrderReport(){
+  const el = document.getElementById('pt3maiReportCaptureArea');
+  if(!el || !pt3maiAGG) return;
+  const rows = pt3maiAGG.rows;
+  const dropRows = rows.filter(r=>pt3maiCategory2(r)==='drop');
+  const nyRows = rows.filter(r=>{ const c=pt3maiCategory2(r); return c==='ogp'||c==='fi'; });
+  const kendalaRows = nyRows.filter(r=>pt3maiHasKendala(r));
+
+  el.innerHTML = `
+
+    <div class="mbb-report-subgrid" style="grid-template-columns:1.4fr 1fr;margin-top:16px;">
+      <div>
+        <p class="mbb-report-sub-title" style="border-radius:6px;">LoP NY Golive</p>
+        ${pt3maiProgresBatchTableHTML(nyRows)}
+      </div>
+      <div>
+        <p class="mbb-report-sub-title" style="border-radius:6px;">Detail Drop</p>
+        ${pt3maiDetailDropTableHTML(dropRows)}
+        <p class="mbb-report-sub-title" style="border-radius:6px;margin-top:12px;">Kendala Breakdown</p>
+        ${pt3maiKendalaBreakdownTableHTML(kendalaRows)}
+      </div>
+    </div>
+
+    <div class="mbb-report-subgrid" style="grid-template-columns:1fr 1fr;margin-top:16px;">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <p class="mbb-report-sub-title" style="border-radius:6px;flex:1;margin-bottom:0;">Komitmen GL PT3 MAI (PORT)</p>
+          <select id="pt3maiKomitmenPortMonth" class="period-select capture-hide" style="margin-left:8px;"></select>
+        </div>
+        <table class="mbb-report-table">
+          <thead><tr><th>Region</th><th>Komitmen</th></tr></thead>
+          <tbody id="pt3maiKomitmenPortTableBody"></tbody>
+        </table>
+      </div>
+      <div>
+        <p class="mbb-report-sub-title" style="border-radius:6px;">Breakdown Status Komitmen GL PT3 MAI</p>
+        <table class="mbb-report-table">
+          <thead><tr><th>Status</th><th>Total</th></tr></thead>
+          <tbody id="pt3maiKomitmenStatusTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  pt3maiSetupKomitmenPortDropdown();
+  if(!pt3maiReportWired){
+    wireClickableCells('pt3maiReportCaptureArea', pt3maiFilterCtl, pt3maiReportPredicateBuilder);
+    pt3maiReportWired = true;
+  }
+}
+
+
+function pt3maiRenderCommitTable(){
+
+  const headEl = document.getElementById('pt3maiCommitPivotHead');
+  const body = document.getElementById('pt3maiCommitTableBody');
+  if(!body || !headEl || !pt3maiAGG) return;
+  const matching = pt3maiAGG.rows.filter(row=>{
+    const d = parseDMY(pt3maiGet(row,'KOMITMEN GOLIVE'));
+    return d && d.getFullYear() === new Date().getFullYear() && d.getMonth() === pt3maiCommitMonth;
+  });
+
+  const stagesPresent = new Set();
+  matching.forEach(r => stagesPresent.add(hemStripStatusPrefix(pt3maiRowStatusLabel(r)).toUpperCase()));
+  const columns = [...stagesPresent].sort((a,b)=> pt3maiStageOrderIndex(a) - pt3maiStageOrderIndex(b));
+
+  const pivot = {}; // { branch: { status: totalPort } }
+  const branchTotals = {};
+  const branchOrder = [];
+  matching.forEach(row=>{
+    const branch = pt3maiGet(row,'BRANCH FMC') || 'Tidak Diketahui';
+    const label = hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase();
+    const port = pt3maiParseNum(pt3maiGet(row,'PORT PLAN'));
+    if(!pivot[branch]){ pivot[branch] = {}; branchOrder.push(branch); }
+    pivot[branch][label] = (pivot[branch][label]||0) + port;
+    branchTotals[branch] = (branchTotals[branch]||0) + port;
+  });
+  branchOrder.sort();
+
+  if(branchOrder.length === 0 || columns.length === 0){
+    headEl.innerHTML = `<th>Branch FMC</th><th>Total Port</th>`;
+    body.innerHTML = `<tr><td colspan="2" style="text-align:center;padding:10px;">Tidak ada komitmen di bulan ini.</td></tr>`;
+    return;
+  }
+
+  headEl.innerHTML = `<th class="pivot-sticky-col">Branch FMC</th>` + columns.map(c=>`<th>${c}</th>`).join('') + `<th>Total Port</th><th>% Achievement</th>`;
+
+  const achievementStages = ['GOLIVE', 'UJI TERIMA', 'REKON'];
+  const colTotals = Object.fromEntries(columns.map(c=>[c,0]));
+  let grandTotal = 0;
+  let grandAchievement = 0;
+  body.innerHTML = branchOrder.map(branch=>{
+    const rowTotal = branchTotals[branch] || 0;
+    grandTotal += rowTotal;
+    const achievementSum = achievementStages.reduce((s,st)=> s + (pivot[branch][st]||0), 0);
+    grandAchievement += achievementSum;
+    const achievementPct = rowTotal ? (achievementSum/rowTotal*100) : 0;
+    const cells = columns.map(c=>{
+      const v = pivot[branch][c]||0;
+      colTotals[c] += v;
+      const spec = JSON.stringify({month:pt3maiCommitMonth, branch, status:c, label:`Komitmen Golive — ${branch} — ${c}`}).replace(/"/g,'&quot;');
+      const clickable = v ? `clickable-cell" data-flt="${spec}` : '';
+      return `<td class="${clickable}">${v ? v.toLocaleString('id-ID') : '—'}</td>`;
+    }).join('');
+    return `<tr><td class="name pivot-sticky-col">${branch}</td>${cells}<td><strong>${rowTotal.toLocaleString('id-ID')}</strong></td><td>${achievementPct.toFixed(1)}%</td></tr>`;
+  }).join('') + `
+    <tr class="total-row pivot-total">
+      <td class="name pivot-sticky-col">TOTAL</td>
+      ${columns.map(c=>`<td>${colTotals[c].toLocaleString('id-ID')}</td>`).join('')}
+      <td>${grandTotal.toLocaleString('id-ID')}</td>
+      <td>${(grandTotal ? (grandAchievement/grandTotal*100) : 0).toFixed(1)}%</td>
+    </tr>`;
+
+  if(!pt3maiCommitTableWired){
+    wireClickableCells('pt3maiCommitTableBody', pt3maiFilterCtl, (spec)=>{
+      return row=>{
+        const d = parseDMY(pt3maiGet(row,'KOMITMEN GOLIVE'));
+        if(!d || d.getFullYear() !== new Date().getFullYear() || d.getMonth() !== spec.month) return false;
+        if(spec.branch !== null && (pt3maiGet(row,'BRANCH FMC')||'Tidak Diketahui') !== spec.branch) return false;
+        if(spec.status === null) return true;
+        return hemStripStatusPrefix(pt3maiRowStatusLabel(row)).toUpperCase() === spec.status;
+      };
+    });
+    pt3maiCommitTableWired = true;
+  }
+}
+let pt3maiCommitTableWired = false;
+function pt3maiSetupCommitDropdown(){
+  const sel = document.getElementById('pt3maiCommitMonth');
+  if(!sel) return;
+  if(sel.options.length === 0){
+    MONTH_NAMES_ID.forEach((name, idx)=>{
+      const opt = document.createElement('option');
+      opt.value = idx; opt.textContent = name;
+      sel.appendChild(opt);
+    });
+  }
+  sel.value = pt3maiCommitMonth;
+  sel.onchange = ()=>{ pt3maiCommitMonth = parseInt(sel.value); pt3maiRenderCommitTable(); };
+  pt3maiRenderCommitTable();
+}
+
+const pt3maiBranchMultiSelect = null, pt3maiStatusMultiSelect = null, pt3maiSubStatusMultiSelect = null;
+let pt3maiColF = {};            // key -> Set(values) | {text:'..'}
+let pt3maiDense = false;
+let pt3maiPageSize = 0;
+let pt3maiQuick = 'all';
+let _pt3maiMy = null;
+function pt3maiMyLoad(){ if(_pt3maiMy) return _pt3maiMy; try{ _pt3maiMy = JSON.parse(localStorage.getItem('pt3maita_update_saya')||'{}')||{}; }catch(e){ _pt3maiMy = {}; } return _pt3maiMy; }
+function pt3maiMySave(id,t){ const m=pt3maiMyLoad(); if(t) m[id]={t,ts:Date.now()}; else delete m[id]; try{ localStorage.setItem('pt3maita_update_saya', JSON.stringify(m)); }catch(e){} }
+const PT3MAI_COLS = [
+  {k:'id',    label:'ID',            stk:1, val:r=>pt3maiGet(r,'ID-IHLD')},
+  {k:'lop',   label:'Nama LOP',      cls:'name', stk2:1, val:r=>pt3maiGet(r,'NAMA LOP')},
+  {k:'branch',label:'Branch',        val:r=>pt3maiGet(r,'BRANCH FMC')},
+  {k:'sto',   label:'STO',           val:r=>pt3maiGet(r,'STO')},
+  {k:'mitra', label:'Mitra',         val:r=>pt3maiGet(r,'Mitra')},
+  {k:'status',label:'Status',        val:r=>pt3maiGet(r,'Status'), pill:1},
+  {k:'sub',   label:'Sub Status',    val:r=>pt3maiGet(r,'SUB STATUS KONS')},
+  {k:'detail',label:'Detail Status', val:r=>pt3maiGet(r,'DETAIL STATUS'), text:1},
+  {k:'my',    label:'Update Saya ✎',  my:1, val:r=>{ const m=pt3maiMyLoad()[pt3maiGet(r,'ID-IHLD')]; return m?m.t:''; }},
+  {k:'port',  label:'Port Plan',     cls:'num', val:r=>pt3maiGet(r,'PORT PLAN'), sv:r=>pt3maiParseNum(pt3maiGet(r,'PORT PLAN'))},
+  {k:'boq',   label:'BOQ',           cls:'num', val:r=>pt3maiGet(r,'BOQ'), sv:r=>pt3maiParseNum(pt3maiGet(r,'BOQ')), fmt:v=>{const n=pt3maiParseNum(v);return n?'Rp'+Math.round(n).toLocaleString('id-ID'):'—';}},
+  {k:'cpp',   label:'CPP Akhir',     cls:'num', val:r=>pt3maiGet(r,'CPP AKHIR'), sv:r=>pt3maiParseNum(pt3maiGet(r,'CPP AKHIR')), fmt:v=>{const n=pt3maiParseNum(v);return n?'Rp'+Math.round(n).toLocaleString('id-ID'):'—';}},
+  {k:'komit', label:'Komitmen Golive', val:r=>pt3maiGet(r,'KOMITMEN GOLIVE'), sv:r=>_woDate(pt3maiGet(r,'KOMITMEN GOLIVE')), late:1},
+  {k:'sgl',   label:'Status Golive', val:r=>pt3maiGet(r,'STATUS GOLIVE')},
+  {k:'wasp',  label:'Waspang',       val:r=>pt3maiGet(r,'WASPANG')},
+  {k:'upd',   label:'Diupdate',      val:r=>pt3maiFormatUpdateDate(pt3maiGet(r,'DETAIL STATUS')), sv:r=>{const d=pt3ExtractLatestUpdateDate(pt3maiGet(r,'DETAIL STATUS'));return d?d.getTime():0;}},
+  {k:'gap',   label:'Jarak Update',  val:r=>pt3maiFormatUpdateGap(pt3maiGet(r,'DETAIL STATUS')), sv:r=>{const d=pt3ExtractLatestUpdateDate(pt3maiGet(r,'DETAIL STATUS'));if(!d)return -1;const n=new Date();n.setHours(0,0,0,0);return Math.round((n-d)/86400000);}, gap:1},
+];
+
+(function(){ const m={'Breakdown Status Lapangan':'🧭','Performa per':'🏅','Top 10 Order':'⏳','Pivot Branch × Status':'📊','Komitmen Golive Bulan Ini':'🎯','Tren Harian Komitmen Golive':'📈','Resume Overdue':'⏰','Laporan All Order':'📑','Breakdown OGP':'🔎','Daftar Work Order':'📋'};
+  document.querySelectorAll('#pagePt3Mai .section-title').forEach(t=>{ const x=t.textContent.trim(); for(const k in m) if(x.indexOf(k)===0){ t.setAttribute('data-ic', m[k]); break; } }); })();
+let pt3maiHidden = new Set(); try{ pt3maiHidden = new Set(JSON.parse(localStorage.getItem('pt3maita_hidden_cols')||'[]')); }catch(e){}
+function pt3maiVisCols(){ return PT3MAI_COLS.filter(c=>!pt3maiHidden.has(c.k)); }
+function pt3maiSetupFilters(){
+  document.getElementById('pt3maiSearchInput').oninput = ()=>{ pt3maiCurrentPage=1; pt3maiRenderTable(); };
+  const qb = document.querySelectorAll('#pt3maiQuick button');
+  qb.forEach(b=> b.onclick = ()=>{ pt3maiQuick = b.dataset.q; qb.forEach(x=>x.classList.toggle('on', x===b)); pt3maiCurrentPage=1; pt3maiRenderTable(); });
+  const ps = document.getElementById('pt3maiPageSizeSel');
+  if(ps) ps.onchange = ()=>{ pt3maiPageSize = parseInt(ps.value)||0; pt3maiCurrentPage=1; pt3maiRenderTable(); };
+  const rb = document.getElementById('pt3maiResetFilterBtn');
+  if(rb) rb.onclick = ()=>{ pt3maiQuick='all'; document.querySelectorAll('#pt3maiQuick button').forEach(x=>x.classList.toggle('on',x.dataset.q==='all')); pt3maiColF = {}; pt3maiSortField = null; document.getElementById('pt3maiSearchInput').value=''; pt3maiFilterCtl.clear(); pt3maiCurrentPage=1; pt3maiBuildWoHeader(); pt3maiRenderTable(); };
+  const cb = document.getElementById('pt3maiColsBtn');
+  if(cb) cb.onclick = ()=>{
+    pt3CloseColPop(); const pop=document.createElement('div'); pop.id='pt3ColPop'; pop.className='wo-pop'; _woPopT=Date.now();
+    const r=cb.getBoundingClientRect(); pop.style.top=(r.bottom+6)+'px'; pop.style.left=Math.max(8,r.right-250)+'px';
+    pop.innerHTML='<b>Tampilkan kolom</b><div class="lst" style="margin-top:6px;">'+PT3MAI_COLS.map(c=>`<label><input type="checkbox" data-k="${c.k}" ${pt3maiHidden.has(c.k)?'':'checked'} ${c.k==='id'?'disabled':''}>${c.label}</label>`).join('')+'</div>';
+    document.body.appendChild(pop);
+    pop.querySelectorAll('input').forEach(i=> i.onchange = ()=>{ i.checked ? pt3maiHidden.delete(i.dataset.k) : pt3maiHidden.add(i.dataset.k); try{ localStorage.setItem('pt3maita_hidden_cols', JSON.stringify([...pt3maiHidden])); }catch(e){} pt3maiBuildWoHeader(); pt3maiRenderTable(); });
+  };
+  const db = document.getElementById('pt3maiDensityBtn');
+  if(db) db.onclick = ()=>{ pt3maiDense = !pt3maiDense; document.getElementById('pt3maiWoTable').classList.toggle('dense', pt3maiDense); db.textContent = pt3maiDense ? '↕ Longgar' : '↕ Rapat'; };
+}
+
+function pt3maiRenderOgpBars(id, rows, labelFn, chartLabel){
+  const el = document.getElementById(id); if(!el) return;
+  const agg = {}; rows.forEach(r=>{ const l=labelFn(r)||'Tidak Diketahui'; agg[l]=(agg[l]||0)+1; });
+  const ent = Object.entries(agg).sort((a,b)=>b[1]-a[1]);
+  const tot = rows.length || 1, max = ent.length ? ent[0][1] : 1;
+  const pal = ['#0B5CAB','#2E7DD1','#4C9BE8','#E0A030','#C2417A','#3E9E8E','#7A6BCB','#8992A8'];
+  el.innerHTML = ent.slice(0,8).map(([l,n],i)=>`<div class="ogp-row" data-l="${_woEsc(l)}" title="Klik untuk filter"><span class="ogp-l">${_woEsc(l)}</span><span class="ogp-bar"><i style="width:${Math.max(4,n/max*100)}%;background:${pal[i%pal.length]}"></i></span><span class="ogp-n">${n.toLocaleString('id-ID')}</span><span class="ogp-p">${(n/tot*100).toFixed(0)}%</span></div>`).join('') || '<div style="color:var(--text-faint);font-size:12px;">Tidak ada order OGP.</div>';
+  el.querySelectorAll('.ogp-row').forEach(r=> r.onclick = ()=>{
+    const l = r.dataset.l.replace(/&quot;|&amp;|&lt;|&gt;/g,m=>({'&quot;':'"','&amp;':'&','&lt;':'<','&gt;':'>'}[m]));
+    pt3maiFilterCtl.set(row=> (labelFn(row)||'Tidak Diketahui')===l && pt3maiCategory2(row)==='ogp', `${chartLabel}: ${l}`);
+  });
+}
+
+
+let pt3maiPerfGroup = 'branch';
+function pt3maiRenderExtra(){
+  if(!pt3maiAGG) return;
+  const rows = pt3maiAGG.rows, today = new Date(); today.setHours(0,0,0,0);
+  const gf = { branch:r=>pt3maiGet(r,'BRANCH FMC'), batch:r=>pt3maiGet(r,'BATCH PROGRAM'), prio:r=>pt3maiGet(r,'PRIORITAS 1 BY TSEL'), sub:r=>pt3maiGet(r,'SUB STATUS KONS') }[pt3maiPerfGroup];
+  const gl = { branch:'Branch', batch:'Batch', prio:'Prioritas', sub:'Sub Status' }[pt3maiPerfGroup];
+  const gap = r=>{ const d=pt3ExtractLatestUpdateDate(pt3maiGet(r,'DETAIL STATUS')); return d ? Math.round((today-d)/86400000) : -1; };
+  const groups = {};
+  rows.forEach(r=>{ const k=(gf(r)||'').trim()||'(Kosong)'; (groups[k]=groups[k]||[]).push(r); });
+  const ent = Object.entries(groups).sort((a,b)=>b[1].length-a[1].length);
+  const head = document.getElementById('pt3maiPerfHead'), body = document.getElementById('pt3maiPerfBody');
+  if(head) head.innerHTML = `<th>${gl}</th><th>Order</th><th>Port Plan</th><th>Golive</th><th>OGP</th><th>Drop</th><th style="min-width:150px">% Golive</th><th>Komitmen Terlewat</th><th>Tanpa Update &gt;${PT3_STALE_THRESHOLD_DAYS}h</th>`;
+  const cell = (arr,label,txt,cls)=> arr.length ? `<td class="num pt3maipf ${cls||''}" data-k="${_woEsc(label)}" style="cursor:pointer;">${txt}</td>` : `<td class="num" style="color:var(--text-faint)">—</td>`;
+  window.__pt3maiPerf = {};
+  if(body) body.innerHTML = ent.map(([k,arr],i)=>{
+    const g=arr.filter(r=>pt3maiCategory(r)==='golive'), o=arr.filter(r=>pt3maiCategory(r)==='ogp'), d=arr.filter(r=>pt3maiCategory(r)==='drop');
+    const late=o.filter(r=>{ const x=parseDMY(pt3maiGet(r,'KOMITMEN GOLIVE')); return x && x<today; });
+    const stale=o.filter(r=>gap(r) > PT3_STALE_THRESHOLD_DAYS);
+    const port=arr.reduce((a,r)=>a+pt3maiParseNum(pt3maiGet(r,'PORT PLAN')),0);
+    const pct=Math.round(g.length/arr.length*100);
+    const col=pct>=50?'var(--emerald)':(pct>=25?'var(--amber)':'var(--red)');
+    window.__pt3maiPerf['a'+i]={ all:arr, g, o, d, late, stale };
+    const c=(key,list,cls)=> list.length ? `<td class="num pt3maipf ${cls||''}" data-i="a${i}" data-s="${key}" style="cursor:pointer;">${list.length.toLocaleString('id-ID')}</td>` : `<td class="num" style="color:var(--text-faint)">—</td>`;
+    return `<tr style="cursor:default"><td class="name" style="min-width:160px;font-weight:600;">${_woEsc(k)}</td>${c('all',arr)}<td class="num">${Math.round(port).toLocaleString('id-ID')}</td>${c('g',g,'g')}${c('o',o)}${c('d',d,'d')}<td><div style="display:flex;align-items:center;gap:8px;"><span class="ogp-bar" style="flex:1;"><i style="width:${pct}%;background:${col}"></i></span><b style="min-width:34px;text-align:right;color:${col}">${pct}%</b></div></td>${c('late',late,'d')}${c('stale',stale,'w')}</tr>`;
+  }).join('') || '<tr><td colspan="9" style="text-align:center;padding:20px;">Tidak ada data.</td></tr>';
+  if(body) body.querySelectorAll('.pt3maipf').forEach(td=> td.onclick = ()=>{
+    const g = window.__pt3maiPerf[td.dataset.i], list = g[td.dataset.s], set = new Set(list);
+    const name = td.closest('tr').querySelector('td').textContent;
+    const lab = {all:'semua',g:'Golive',o:'OGP',d:'Drop',late:'komitmen terlewat',stale:'tanpa update'}[td.dataset.s];
+    pt3maiFilterCtl.set(r=>set.has(r), `${gl} ${name} — ${lab}`);
+  });
+  const tb = document.getElementById('pt3maiTopStaleBody');
+  if(tb){
+    const top = rows.filter(r=>pt3maiCategory(r)==='ogp' && gap(r)>=0).sort((a,b)=>gap(b)-gap(a)).slice(0,10);
+    tb.innerHTML = top.map((r,i)=>{ const n=gap(r); const d=(pt3maiGet(r,'DETAIL STATUS')||'').split(/\s*\n\s*/).filter(Boolean).join(' • ');
+      return `<tr data-i="${i}"><td>${_woEsc(pt3maiGet(r,'ID-IHLD'))}</td><td class="name">${_woEsc(pt3maiGet(r,'NAMA LOP'))}</td><td>${_woEsc(pt3maiGet(r,'BRANCH FMC'))}</td><td><span class="wo-pill ogp">${_woEsc(pt3maiGet(r,'Status'))}</span></td><td>${_woEsc(pt3maiGet(r,'WASPANG')||'—')}</td><td><span class="wo-gap ${n>25?'bad':(n>15?'warn':'')}">${n} hari</span></td><td><div class="wo-detail" title="${_woEsc(pt3maiGet(r,'DETAIL STATUS'))}">${_woEsc(d)}</div></td></tr>`; }).join('') || '<tr><td colspan="7" style="text-align:center;padding:16px;">Tidak ada data.</td></tr>';
+    tb.onclick = e=>{ const tr=e.target.closest('tr[data-i]'); if(!tr) return; const r=top[+tr.dataset.i]; pt3maiFilterCtl.set(x=>x===r, `Order ${pt3maiGet(r,'ID-IHLD')}`); };
+  }
+  document.querySelectorAll('#pt3maiPerfTabs button').forEach(b=> b.onclick = ()=>{ pt3maiPerfGroup=b.dataset.g; document.querySelectorAll('#pt3maiPerfTabs button').forEach(x=>x.classList.toggle('on',x===b)); pt3maiRenderExtra(); });
+}
+
+function pt3maiQuickPass(row){
+  const cat = pt3maiCategory(row), kom = (pt3maiGet(row,'KOMITMEN GOLIVE')||'').trim();
+  switch(pt3maiQuick){
+    case 'komit': return !!kom;
+    case 'nokomit': return !kom;
+    case 'ogp': case 'golive': case 'drop': return cat === pt3maiQuick;
+    case 'late': { const d=parseDMY(kom); const t=new Date(); t.setHours(0,0,0,0); return !!d && d<t && cat==='ogp'; }
+    case 'stale': { if(cat!=='ogp') return false; const d=pt3ExtractLatestUpdateDate(pt3maiGet(row,'DETAIL STATUS')); if(!d) return false; const t=new Date(); t.setHours(0,0,0,0); return Math.round((t-d)/86400000) > PT3_STALE_THRESHOLD_DAYS; }
+  }
+  return true;
+}
+function pt3maiGetFilteredRows(){
+  const q = document.getElementById('pt3maiSearchInput').value.trim().toLowerCase();
+  const baseRows = pt3maiFilterCtl.apply(pt3maiAGG && pt3maiAGG.rows ? pt3maiAGG.rows : pt3maiRows);
+  const active = PT3MAI_COLS.filter(c=> pt3maiColF[c.k]);
+  const filtered = baseRows.filter(row=>{
+    for(const c of active){
+      const f = pt3maiColF[c.k], v = c.val(row)||'';
+      if(f.text !== undefined){ if(!v.toLowerCase().includes(f.text.toLowerCase())) return false; }
+      else if(!f.has(_woBlank(v))) return false;
+    }
+    if(pt3maiQuick!=='all' && !pt3maiQuickPass(row)) return false;
+    if(q){
+      const hay = [pt3maiGet(row,'ID-IHLD'), pt3maiGet(row,'NAMA LOP'), pt3maiGet(row,'STO'), pt3maiGet(row,'BRANCH FMC'), pt3maiGet(row,'WASPANG')].join(' ').toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  if(!pt3maiSortField) return filtered;
+  const col = PT3MAI_COLS.find(c=>c.k===pt3maiSortField); if(!col) return filtered;
+  const sv = col.sv || (r=> (col.val(r)||'').toString());
+  const sorted = filtered.slice().sort((a,b)=>{
+    const x=sv(a), y=sv(b);
+    return (typeof x==='number' && typeof y==='number') ? x-y : String(x).localeCompare(String(y),'id',{numeric:true,sensitivity:'base'});
+  });
+  return pt3maiSortDir === 'asc' ? sorted : sorted.reverse();
+}
+
+function pt3maiBuildWoHeader(){
+  const tr = document.getElementById('pt3maiTableHead'); if(!tr) return;
+  tr.innerHTML = pt3maiVisCols().map(c=>{
+    const sIc = pt3maiSortField===c.k ? (pt3maiSortDir==='asc'?'↑':'↓') : '⇅';
+    return `<th class="${c.stk?'stk':''} ${c.stk2?'stk2':''} ${c.my?'my':''}" data-k="${c.k}"><div class="wo-h"><span class="wo-hl" data-sort="${c.k}">${c.label}</span><span class="wo-ic ${pt3maiSortField===c.k?'on':''}" data-sort="${c.k}" title="Urutkan">${sIc}</span><span class="wo-ic ${pt3maiColF[c.k]?'on':''}" data-flt="${c.k}" title="Filter">▽</span></div></th>`;
+  }).join('');
+  tr.querySelectorAll('[data-sort]').forEach(el=> el.onclick = e=>{
+    e.stopPropagation(); const k = el.dataset.sort;
+    if(pt3maiSortField!==k){ pt3maiSortField=k; pt3maiSortDir='asc'; }
+    else if(pt3maiSortDir==='asc') pt3maiSortDir='desc';
+    else pt3maiSortField=null;
+    pt3maiCurrentPage=1; pt3maiBuildWoHeader(); pt3maiRenderTable();
+  });
+  tr.querySelectorAll('[data-flt]').forEach(el=> el.onclick = e=>{ e.stopPropagation(); pt3maiOpenColFilter(el.dataset.flt, el); });
+}
+function pt3maiSetupSortableHeaders(){ pt3maiBuildWoHeader(); }
+
+
+function pt3maiOpenColFilter(k, anchor){
+  pt3CloseColPop();
+  const col = PT3MAI_COLS.find(c=>c.k===k); if(!col) return;
+  _woPopT = Date.now();
+  const pop = document.createElement('div'); pop.id='pt3ColPop'; pop.className='wo-pop';
+  const r = anchor.getBoundingClientRect();
+  pop.style.top = (r.bottom+6)+'px'; pop.style.left = Math.max(8, Math.min(r.left-120, innerWidth-262))+'px';
+  const apply = ()=>{ pt3maiCurrentPage=1; pt3maiBuildWoHeader(); pt3maiRenderTable(); };
+  if(col.text){
+    const cur = pt3maiColF[k] ? pt3maiColF[k].text : '';
+    pop.innerHTML = `<b>${col.label}</b><input type="text" id="woTxt" placeholder="Mengandung kata..." value="${_woEsc(cur)}" style="margin-top:6px;"><div class="acts"><button id="woClr">Hapus</button><button class="pri" id="woOk">Terapkan</button></div>`;
+    document.body.appendChild(pop);
+    const inp = pop.querySelector('#woTxt'); inp.focus();
+    const go = ()=>{ const v=inp.value.trim(); if(v) pt3maiColF[k]={text:v}; else delete pt3maiColF[k]; pop.remove(); apply(); };
+    pop.querySelector('#woOk').onclick = go; inp.onkeydown = e=>{ if(e.key==='Enter') go(); };
+    pop.querySelector('#woClr').onclick = ()=>{ delete pt3maiColF[k]; pop.remove(); apply(); };
+    return;
+  }
+  const base = pt3maiFilterCtl.apply(pt3maiAGG && pt3maiAGG.rows ? pt3maiAGG.rows : pt3maiRows);
+  const cnt = new Map(); base.forEach(row=>{ const v=_woBlank(col.val(row)||''); cnt.set(v,(cnt.get(v)||0)+1); });
+  let vals = [...cnt.keys()].sort((a,b)=> col.sv ? 0 : String(a).localeCompare(String(b),'id',{numeric:true,sensitivity:'base'}));
+  if(col.sv && !col.fmt) vals.sort((a,b)=> String(a).localeCompare(String(b),'id',{numeric:true}));
+  const sel = new Set(pt3maiColF[k] && pt3maiColF[k].has ? pt3maiColF[k] : vals);
+  pop.innerHTML = `<b>${col.label}</b><input type="text" id="woSrch" placeholder="Cari nilai..." style="margin-top:6px;"><div class="lst" id="woLst"></div><div class="acts"><button id="woAll">Semua</button><button id="woNone">Kosongkan</button><button class="pri" id="woOk">Terapkan</button></div>`;
+  document.body.appendChild(pop);
+  const lst = pop.querySelector('#woLst'), srch = pop.querySelector('#woSrch');
+  const draw = ()=>{
+    const t = srch.value.toLowerCase();
+    lst.innerHTML = vals.filter(v=>String(v).toLowerCase().includes(t)).slice(0,400).map(v=>`<label><input type="checkbox" data-v="${_woEsc(v)}" ${sel.has(v)?'checked':''}><span>${_woEsc(v)}</span><span style="margin-left:auto;color:var(--text-faint)">${cnt.get(v)}</span></label>`).join('') || '<div style="padding:8px;color:var(--text-faint)">Tidak ada.</div>';
+    lst.querySelectorAll('input').forEach(i=> i.onchange = ()=>{ const v=i.dataset.v.replace(/&quot;|&amp;|&lt;|&gt;/g,m=>({'&quot;':'"','&amp;':'&','&lt;':'<','&gt;':'>'}[m])); i.checked ? sel.add(v) : sel.delete(v); });
+  };
+  draw(); srch.oninput = draw; srch.focus();
+  pop.querySelector('#woAll').onclick = ()=>{ vals.forEach(v=>sel.add(v)); draw(); };
+  pop.querySelector('#woNone').onclick = ()=>{ sel.clear(); draw(); };
+  pop.querySelector('#woOk').onclick = ()=>{
+    if(sel.size === vals.length) delete pt3maiColF[k]; else pt3maiColF[k] = new Set(sel);
+    pop.remove(); apply();
+  };
+}
+
+function pt3maiRenderWoChips(){
+  const el = document.getElementById('pt3maiColChips'); if(!el) return;
+  el.innerHTML = PT3MAI_COLS.filter(c=>pt3maiColF[c.k]).map(c=>{
+    const f = pt3maiColF[c.k];
+    const d = f.text!==undefined ? `"${_woEsc(f.text)}"` : (f.size===1 ? _woEsc([...f][0]) : f.size+' dipilih');
+    return `<span class="wo-chip">${c.label}: ${d}<button data-rm="${c.k}" title="Hapus">✕</button></span>`;
+  }).join('');
+  el.querySelectorAll('[data-rm]').forEach(b=> b.onclick = ()=>{ delete pt3maiColF[b.dataset.rm]; pt3maiCurrentPage=1; pt3maiBuildWoHeader(); pt3maiRenderTable(); });
+}
+
+let _woMaiDrawList = [], _woMaiDrawIdx = 0;
+function pt3maiOpenWoDrawer(row, list, idx){
+  if(list){ _woMaiDrawList = list; _woMaiDrawIdx = idx; }
+  let bg = document.getElementById('pt3maiWoDrawerBg'), dr = document.getElementById('pt3maiWoDrawer');
+  if(!dr){
+    bg = document.createElement('div'); bg.id='pt3maiWoDrawerBg'; bg.className='wo-drawer-bg';
+    dr = document.createElement('div'); dr.id='pt3maiWoDrawer'; dr.className='wo-drawer';
+    document.body.appendChild(bg); document.body.appendChild(dr);
+    bg.onclick = ()=>{ bg.classList.remove('open'); dr.classList.remove('open'); };
+    document.addEventListener('keydown', e=>{
+      if(!dr.classList.contains('open')) return;
+      if(e.key==='Escape') bg.onclick();
+      if(e.target.tagName==='TEXTAREA') return;
+      if(e.key==='ArrowDown'||e.key==='ArrowRight') pt3maiWoDrawerStep(1);
+      if(e.key==='ArrowUp'||e.key==='ArrowLeft') pt3maiWoDrawerStep(-1);
+    });
+  }
+  const cat = pt3maiCategory(row), id = pt3maiGet(row,'ID-IHLD');
+  const kv = PT3MAI_COLS.filter(c=>c.k!=='detail'&&c.k!=='my').map(c=>{ const v=c.val(row); return `<dt>${c.label}</dt><dd>${_woEsc(c.fmt?c.fmt(v):(v||'—'))}</dd>`; }).join('');
+  const my = pt3maiMyLoad()[id];
+  dr.innerHTML = `<div class="hd"><div><h3>${_woEsc(pt3maiGet(row,'NAMA LOP')||'—')}</h3><div style="margin-top:6px;"><span class="wo-pill ${cat}">${_woEsc(pt3maiGet(row,'Status')||'—')}</span> <span class="copy-id" title="Klik untuk salin" style="font-size:12px;color:var(--text-faint);margin-left:6px;">${_woEsc(id)}</span></div></div><div style="display:flex;gap:6px;"><button type="button" id="pt3maiWoPrev" title="Sebelumnya">↑</button><button type="button" id="pt3maiWoNext" title="Berikutnya">↓</button><button type="button" id="pt3maiWoDrawerX">✕</button></div></div><div class="bd"><p style="font-weight:700;font-size:13px;margin:0 0 6px;">✎ Update Saya</p><textarea id="pt3maiWoMy" rows="3" placeholder="Tulis update / follow-up..." style="width:100%;border:1px solid #F0D9A8;background:#FFFBEB;border-radius:8px;padding:8px;font:12.5px Inter,sans-serif;margin-bottom:4px;">${_woEsc(my?my.t:'')}</textarea><div style="font-size:11px;color:var(--text-faint);margin-bottom:14px;" id="pt3maiWoMyInfo">${my?'Disimpan '+new Date(my.ts).toLocaleString('id-ID'):'Tersimpan otomatis di browser ini'}</div><dl class="kv">${kv}</dl><p style="font-weight:700;font-size:13px;margin:0 0 6px;">Detail Status (riwayat)</p><pre>${_woEsc(pt3maiGet(row,'DETAIL STATUS')||'—')}</pre></div>`;
+  dr.querySelector('#pt3maiWoDrawerX').onclick = ()=>bg.onclick();
+  dr.querySelector('#pt3maiWoPrev').onclick = ()=>pt3maiWoDrawerStep(-1);
+  dr.querySelector('#pt3maiWoNext').onclick = ()=>pt3maiWoDrawerStep(1);
+  dr.querySelector('#pt3maiWoMy').onchange = e=>{ pt3maiMySave(id, e.target.value.trim()); dr.querySelector('#pt3maiWoMyInfo').textContent='✓ Tersimpan'; pt3maiRenderTable(); };
+  bg.classList.add('open'); dr.classList.add('open');
+}
+function pt3maiWoDrawerStep(d){
+  const n=_woMaiDrawIdx+d; if(n<0||n>=_woMaiDrawList.length) return;
+  _woMaiDrawIdx=n; pt3maiOpenWoDrawer(_woMaiDrawList[n]);
+}
+
+
+function pt3maiRenderStaleAlert(){
+  const el = document.getElementById('pt3maiStaleAlertBar');
+  if(!el || !pt3maiAGG) return;
+
+  const now = new Date(); now.setHours(0,0,0,0);
+  const staleRows = pt3maiAGG.rows.filter(row=>{
+    const cat = pt3maiCategory2(row);
+    if(cat === 'drop' || cat === 'gl') return false; // sudah selesai/drop, gak perlu dialert
+    const d = pt3ExtractLatestUpdateDate(pt3maiGet(row,'DETAIL STATUS'));
+    if(!d) return false; // gak ada tanggal ke-detect di teksnya, skip biar gak false-positive
+    const days = Math.round((now - d) / 86400000);
+    return days > PT3_STALE_THRESHOLD_DAYS;
+  });
+
+  if(staleRows.length === 0){ el.style.display = 'none'; el.innerHTML = ''; return; }
+
+  el.style.display = 'flex';
+  el.innerHTML = `<span>⚠️ <strong>${staleRows.length}</strong> LoP belum ada update DETAIL STATUS lebih dari ${PT3_STALE_THRESHOLD_DAYS} hari</span><button type="button" id="pt3maiStaleAlertBtn">Lihat Daftarnya</button>`;
+  document.getElementById('pt3maiStaleAlertBtn').onclick = ()=>{
+    pt3maiFilterCtl.set((row)=> staleRows.includes(row), `LoP belum update > ${PT3_STALE_THRESHOLD_DAYS} hari`);
+  };
+}
+
+function pt3maiRenderTable(){
+  const filtered = pt3maiGetFilteredRows();
+  document.getElementById('pt3maiResultCount').textContent = `${filtered.length.toLocaleString('id-ID')} order`;
+
+  // ringkasan dari hasil filter
+  const sum = filtered.reduce((a,r)=>{ const c=pt3maiCategory(r); a.port+=pt3maiParseNum(pt3maiGet(r,'PORT PLAN')); a[c]=(a[c]||0)+1; return a; }, {port:0});
+  const sm = document.getElementById('pt3maiWoSummary');
+  if(sm) sm.innerHTML = `<div class="wo-sum"><b>${filtered.length.toLocaleString('id-ID')}</b><span>Order</span></div><div class="wo-sum p"><b>${Math.round(sum.port).toLocaleString('id-ID')}</b><span>Port Plan</span></div><div class="wo-sum g" data-qq="golive"><b>${(sum.golive||0).toLocaleString('id-ID')}</b><span>Golive</span></div><div class="wo-sum o" data-qq="ogp"><b>${(sum.ogp||0).toLocaleString('id-ID')}</b><span>OGP</span></div><div class="wo-sum d" data-qq="drop"><b>${(sum.drop||0).toLocaleString('id-ID')}</b><span>Drop</span></div>`;
+  pt3maiRenderWoChips();
+  if(sm) sm.querySelectorAll('[data-qq]').forEach(el=> el.onclick = ()=>{ const b=document.querySelector(`#pt3maiQuick [data-q=${el.dataset.qq}]`); if(b) b.click(); });
+
+  const psz = pt3maiPageSize || Math.max(1, filtered.length);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / psz));
+  if(pt3maiCurrentPage > totalPages) pt3maiCurrentPage = totalPages;
+  const pageRows = filtered.slice((pt3maiCurrentPage-1)*psz, pt3maiCurrentPage*psz);
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  const tbody = document.getElementById('pt3maiTableBody');
+  tbody.innerHTML = pageRows.map((row,i)=>{
+    const cat = pt3maiCategory(row);
+    return `<tr data-i="${i}" class="c-${cat}">` + pt3maiVisCols().map(c=>{
+      let v = c.val(row)||'';
+      let inner;
+      if(c.my) return `<td class="my"><input class="wo-my" data-id="${_woEsc(pt3maiGet(row,'ID-IHLD'))}" value="${_woEsc(v)}" placeholder="Tulis update..." title="Tersimpan otomatis di browser ini"></td>`;
+      if(c.pill) inner = v ? `<span class="wo-pill ${cat}">${_woEsc(v)}</span>` : '—';
+      else if(c.k==='detail') inner = v ? `<div class="wo-detail" title="${_woEsc(v)}">${_woEsc(v.replace(/\s*\n\s*/g,' • '))}</div>` : '—';
+      else if(c.fmt) inner = _woEsc(c.fmt(v));
+      else if(c.gap){ const n=c.sv(row); inner = v && v!=='—' ? `<span class="wo-gap ${n>25?'bad':(n>15?'warn':'')}">${_woEsc(v)}</span>` : '—'; }
+      else if(c.late){ const d=parseDMY(v); inner = v ? (d && d<today && cat==='ogp' ? `<span class="wo-late" title="Komitmen terlewat">${_woEsc(v)} ⚠</span>` : _woEsc(v)) : '—'; }
+      else inner = v ? _woEsc(v) : '—';
+      return `<td class="${(c.cls||'')} ${c.stk?'stk':''} ${c.stk2?'stk2':''}">${inner}</td>`;
+    }).join('') + '</tr>';
+  }).join('') || `<tr><td colspan="${pt3maiVisCols().length}" style="text-align:center;padding:30px;cursor:default;">Tidak ada data yang cocok.</td></tr>`;
+  tbody.onclick = e=>{ if(e.target.closest('.wo-my')) return; const tr=e.target.closest('tr[data-i]'); if(tr) pt3maiOpenWoDrawer(pageRows[+tr.dataset.i], pageRows, +tr.dataset.i); };
+  tbody.onchange = e=>{ const i=e.target.closest('.wo-my'); if(!i) return; pt3maiMySave(i.dataset.id, i.value.trim()); i.classList.add('saved'); setTimeout(()=>i.classList.remove('saved'),1200); };
+
+  document.getElementById('pt3maiPageInfo').textContent = `Halaman ${pt3maiCurrentPage} dari ${totalPages}`;
+  document.getElementById('pt3maiPrevPage').disabled = pt3maiCurrentPage <= 1;
+  document.getElementById('pt3maiNextPage').disabled = pt3maiCurrentPage >= totalPages;
+  const sc = document.getElementById('pt3maiWoScroll'); if(sc) sc.scrollTop = 0;
+}
+
+document.getElementById('pt3maiPrevPage').onclick = ()=>{ if(pt3maiCurrentPage>1){ pt3maiCurrentPage--; pt3maiRenderTable(); } };
+document.getElementById('pt3maiNextPage').onclick = ()=>{ pt3maiCurrentPage++; pt3maiRenderTable(); };
+
+
+function pt3maiFormatUpdateDate(detailStatusText){
+  const d = extractLatestUpdateDateFromText(detailStatusText);
+  if(!d) return '—';
+  return d.toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' });
+}
+function pt3maiFormatUpdateGap(detailStatusText){
+  const days = formatUpdateGapDaysFromText(detailStatusText);
+  if(days === null) return '—';
+  if(days <= 0) return 'Hari ini';
+  if(days === 1) return '1 hari';
+  return `${days} hari`;
+}
+
+const pt3maiStageDetailCloseBtn = document.getElementById('pt3maiStageDetailCloseBtn');
+if(pt3maiStageDetailCloseBtn) pt3maiStageDetailCloseBtn.onclick = pt3maiHideStageDetail;
+const pt3maiStageDetailCaptureBtn = document.getElementById('pt3maiStageDetailCaptureBtn');
+if(pt3maiStageDetailCaptureBtn) pt3maiStageDetailCaptureBtn.onclick = ()=> captureAreaForPpt('pt3maiStageDetailWrap','pt3maiStageDetailCaptureBtn','pt3mai-detail-order.png');
+const pt3maiPptCaptureBtn = document.getElementById('pt3maiPptCaptureBtn');
+if(pt3maiPptCaptureBtn) pt3maiPptCaptureBtn.onclick = ()=> captureAreaForPpt('pt3maiPptCaptureArea','pt3maiPptCaptureBtn','pt3mai-overview-ppt.png', pt3maiHideStageDetail);
+const pt3maiKomitmenCaptureBtn = document.getElementById('pt3maiKomitmenCaptureBtn');
+if(pt3maiKomitmenCaptureBtn) pt3maiKomitmenCaptureBtn.onclick = ()=> captureAreaForPpt('pt3maiKomitmenCaptureArea','pt3maiKomitmenCaptureBtn','pt3mai-komitmen-golive.png');
+const pt3maiReportCaptureBtn = document.getElementById('pt3maiReportCaptureBtn');
+if(pt3maiReportCaptureBtn) pt3maiReportCaptureBtn.onclick = ()=> captureAreaForPpt('pt3maiReportCaptureArea','pt3maiReportCaptureBtn','pt3mai-laporan-all-order.png');
+
+window.pt3maiOpen = (function(){ var d = false; return function(){ if(!d){ d = true; pt3maiLoadDataAuto(); } }; })();
+
 /* ============================================================
    Halaman Checklist — OLO. Centang tahap otomatis berdasarkan
    posisi Progress Lapangan saat ini (dibanding PROGRESS_STAGE_ORDER).
@@ -11175,6 +12571,25 @@ document.getElementById('pt3fhDownloadBtn').onclick = ()=>{
     {label:'Waspang', get:r=>pt3fhGet(r,'WASPANG')},
     {label:'Detail Status', get:r=>pt3fhGet(r,'DETAIL STATUS')},
   ], pt3fhGetFilteredRows());
+};
+document.getElementById('pt3maiDownloadBtn').onclick = ()=>{
+  downloadRowsAsCsv('daftar-work-order-pt3mai.csv', [
+    {label:'ID', get:r=>pt3maiGet(r,'ID-IHLD')},
+    {label:'Branch', get:r=>pt3maiGet(r,'BRANCH FMC')},
+    {label:'STO', get:r=>pt3maiGet(r,'STO')},
+    {label:'Nama LOP', get:r=>pt3maiGet(r,'NAMA LOP')},
+    {label:'Mitra', get:r=>pt3maiGet(r,'Mitra')},
+    {label:'Tgl Order', get:r=>pt3maiGet(r,'Tgl Order')},
+    {label:'Status', get:r=>pt3maiGet(r,'Status')},
+    {label:'Sub Status', get:r=>pt3maiGet(r,'SUB STATUS KONS')},
+    {label:'Port Plan', get:r=>pt3maiGet(r,'PORT PLAN')},
+    {label:'BOQ', get:r=>pt3maiGet(r,'BOQ')},
+    {label:'CPP', get:r=>pt3maiGet(r,'CPP')},
+    {label:'Komitmen Golive', get:r=>pt3maiGet(r,'KOMITMEN GOLIVE')},
+    {label:'Status Golive', get:r=>pt3maiGet(r,'STATUS GOLIVE')},
+    {label:'Waspang', get:r=>pt3maiGet(r,'WASPANG')},
+    {label:'Detail Status', get:r=>pt3maiGet(r,'DETAIL STATUS')},
+  ], pt3maiGetFilteredRows());
 };
 
 /* ============================================================
@@ -11680,7 +13095,6 @@ oloLoadDataAuto();
 <script src="stomaster.js?v=20261115a"></script>
 <script src="stopage.js?v=20261115a"></script>
 <script src="mbbkml.js?v=20261201a"></script>
-<script src="mai.js?v=20261201a"></script>
 <script>
 /* Dropdown sidebar MBB */
 (function(){
