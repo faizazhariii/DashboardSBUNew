@@ -16,6 +16,8 @@ const ID_SOURCES = [
 ];
 /* Kosongkan = tab hasil ditulis di spreadsheet utama. Kalau sering timeout, buat spreadsheet kosong baru dan isi ID-nya di sini. */
 const OUT_SS = '';
+/* BoQ lebih tua dari ini (hari) diambil ulang otomatis oleh sinkron berikutnya (menangkap revisi desain). */
+const REFRESH_DAYS = 14;
 const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD';
 /* Satu LoP = satu baris. Kolom tetap di kiri, lalu satu kolom per designator (volume): ODP, TIANG, KABEL. */
 const FIXED = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'TOTAL BOQ (Rp)', 'TOTAL TIANG (unit)', 'TOTAL KABEL (m)', 'TOTAL ODP (unit)', 'KML', 'KML LINK'];
@@ -154,7 +156,11 @@ function applyUpdates_(rows, ups, now){
 
 function doGet(e){
   const p = (e && e.parameter) || {}; if(!pinOk_(p.pin)) return json_({ ok: false, err: 'PIN salah' });
-  if(p.action === 'ids'){ const done = readTable_(planSheet_()).filter(function(r){ return r.boq === 'OK'; }).map(function(r){ return r.id; }); return json_({ ok: true, ids: readIds_(), done: done }); }
+  if(p.action === 'ids'){
+    const lim = Date.now() - REFRESH_DAYS * 86400000, rows = readTable_(planSheet_()), done = [];
+    rows.forEach(function(r){ const t = r.diambil instanceof Date ? r.diambil.getTime() : Date.parse(r.diambil); if(r.boq === 'OK' && String(r.kml).indexOf('GAGAL') !== 0 && t && t > lim) done.push(r.id); });
+    return json_({ ok: true, ids: readIds_(), done: done, total: rows.length, refreshHari: REFRESH_DAYS });
+  }
   if(p.action === 'ping') return json_({ ok: true });
   return json_({ ok: true, info: 'PlanIhldAPI siap', tab: TAB_PLAN });
 }

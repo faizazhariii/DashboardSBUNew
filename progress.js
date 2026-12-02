@@ -23,13 +23,22 @@
     {k:'adss48', h:'ADSS 48D', col:'AC-OF-SM-ADSS-48D', u:'m'}, {k:'adss96', h:'ADSS 96D', col:'AC-OF-SM-ADSS-96D', u:'m'}
   ];
   var MAT_TA = MAT;
-  function mats(){ return S.prog === 'FH' ? MAT_FH : MAT_TA; }
+  /* ---- plan dari desain iHLD (tab PLAN_IHLD, 1 LoP = 1 baris, 1 kolom per designator) ---- */
+  var IHLD_GID = '711597840';
+  var katOf = function(d){ return /^ODP/i.test(d) ? 'ODP' : (/^PU-S/i.test(d) ? 'TIANG' : (/^(AC|DC)-OF/i.test(d) ? 'KABEL' : '')); };
+  var unitOf = function(d){ var k = katOf(d); return k === 'KABEL' ? 'm' : (k === 'TIANG' ? 'btg' : 'unit'); };
+  function ihldMats(id){
+    var o = S.ihld[id]; if(!o) return null; var c = S.ihldMats[id]; if(c) return c;
+    c = S.ihldCols.filter(function(d){ return o[d] > 0; }).map(function(d){ return { k:d, h:d, u:unitOf(d) }; });
+    return (S.ihldMats[id] = c.length ? c : null);
+  }
+  function mats(){ var d = S.sel ? ihldMats(S.sel) : null; if(d) return d; return S.prog === 'FH' ? MAT_FH : MAT_TA; }
   var PLAN_GID = { TA:'1649562984' }, PLAN_SHEET = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
   var num = function(v){ var n = parseFloat(String(v||'').replace(/[^\d.,-]/g,'').replace(/\./g,'').replace(',','.')); return isNaN(n) ? 0 : n; };
   var fmt = function(n){ return n ? n.toLocaleString('id-ID') : '—'; };
   /* hanya LoP tahap Instalasi (5) dan Finish Instalasi / F. Instalasi (6) yang bisa diupdate */
   var eligible = function(st){ var t = strip(st).toUpperCase(), m = String(st||'').match(/^\s*(\d+)/), n = m ? +m[1] : -1; return t === 'INSTALASI' || t === 'FINISH INSTALASI' || t === 'F. INSTALASI' || n === 5 || n === 6; };
-  var S = { over:{}, akum:{}, plan:{}, planState:{}, showAll:false, prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
+  var S = { ihld:{}, ihldCols:[], ihldMats:{}, ihldDate:{}, ihldState:'', over:{}, akum:{}, plan:{}, planState:{}, showAll:false, prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
   var esc = function(t){ return (t==null?'':String(t)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
   var strip = function(s){ return String(s||'').replace(/^\s*\d+(?:\.\d+)*[\.\-\)]?\s*/, '').trim() || String(s||''); };
   var api = function(){ return (ls(LS.url) || PROGRESS_API_URL || '').trim(); };
@@ -81,19 +90,29 @@
     '.pg-hist{margin-top:14px;border-top:1px dashed #cfd6e0;padding-top:10px;max-height:240px;overflow:auto}.pg-h{font-size:12px;padding:6px 0;border-bottom:1px solid #f0f2f5}.pg-h b{color:#0a2342}.pg-msg{margin-top:10px;padding:8px 10px;border-radius:8px;font-size:12px}.pg-msg.ok{background:#e1f4e8;color:#1f7a45}.pg-msg.err{background:#fde3e3;color:#b42318}.pg-msg.info{background:#e8eef7;color:#0a2342}'+
     '.pg-cur{font-size:12px;color:#5b6675;background:#f4f7fb;border-radius:8px;padding:8px 10px;margin-top:6px;max-height:84px;overflow:auto;white-space:pre-line}'+
     '.pg-ro{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px;margin:8px 0;padding:8px 10px;background:#f4f7fb;border-radius:8px}.pg-ro span:nth-child(odd){color:#5b6675}.pg-ro b{color:#0a2342;font-weight:600}.pg-mat{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}.pg-mat th{background:#0a2342;color:#fff;font-weight:600;padding:5px 6px;text-align:right;font-size:11px}.pg-mat th:first-child,.pg-mat td:first-child{text-align:left}.pg-mat td{padding:4px 6px;border-bottom:1px solid #edf0f4;text-align:right}.pg-mat input{width:78px;text-align:right;padding:4px 6px;font-size:12px}.pg-bar{height:5px;background:#e6ebf2;border-radius:3px;margin-top:3px;overflow:hidden}.pg-bar i{display:block;height:100%;background:#2e9e5b}.pg-lock{font-size:12px;color:#9a6200;background:#fff1d6;border-radius:8px;padding:8px 10px;margin-top:10px}'+
+    ''+
+    '.pg-note{font-size:12.5px;padding:7px 12px;border-radius:8px;margin:0 0 8px}.pg-note.ok{background:#e8f6ee;color:#1f6b42}.pg-note.warn{background:#fff4dc;color:#8a5a00}'+
     '@media(max-width:900px){.pg-grid{grid-template-columns:1fr}.pg-form{position:static}}</style>';
 
 
+  function ihldNote(all, P){
+    if(S.ihldState !== 'ok') return S.ihldState === 'err' ? '<div class="pg-note warn">Plan iHLD belum bisa dimuat (tab PLAN_IHLD). Memakai plan dari sheet.</div>' : '';
+    var tot = 0, miss = 0, missEl = 0, elig = 0;
+    all.forEach(function(r){ var id = P.get(r,'ID-IHLD'); if(!id || !inRegion(P, r)) return; tot++; var has = !!S.ihld[id], el = eligible(P.get(r,'Status')); if(el) elig++; if(!has){ miss++; if(el) missEl++; } });
+    if(!tot) return '';
+    if(!miss) return '<div class="pg-note ok">Plan semua ' + tot + ' LoP sudah sesuai desain iHLD.</div>';
+    return '<div class="pg-note warn"><b>' + missEl + '</b> dari ' + elig + ' LoP Instalasi / Finish Instalasi belum ada BoQ iHLD (total ' + miss + ' dari ' + tot + ' LoP). Jalankan Sinkron BoQ/KML di iHLD.</div>';
+  }
   function render(){
     var host = document.getElementById('progHost'); if(!host) return;
-    var dr = null; if(S.sel && document.getElementById('pgDet')){ var gv = function(id){ var e = document.getElementById(id); return e ? e.value : ''; }; dr = { id:S.sel, prog:S.prog, det:gv('pgDet'), mat:mats().map(function(m){ return gv('pgM_' + m.k); }) }; }
+    var dr = null; if(S.sel && host.getAttribute('data-sel') === S.sel && document.getElementById('pgDet')){ var gv = function(id){ var e = document.getElementById(id); return e ? e.value : ''; }; dr = { id:S.sel, prog:S.prog, det:gv('pgDet'), mat:mats().map(function(m){ return gv('pgM_' + m.k); }) }; }
     var P = PR[S.prog], all = P.rows(), items = list();
     var brs = distinct(all.map(function(r){ return inRegion(P, r) ? P.get(r,'BRANCH FMC') : ''; }));
     var nIns = 0, nFin = 0; all.forEach(function(r){ if(!P.get(r,'ID-IHLD') || !inRegion(P, r)) return; var t = strip(P.get(r,'Status')).toUpperCase(); if(!eligible(P.get(r,'Status'))) return; if(t === 'INSTALASI' || /^\s*5\b/.test(P.get(r,'Status'))) nIns++; else nFin++; });
     var ak = api();
     if(!document.getElementById('pgCss')) document.head.insertAdjacentHTML('beforeend', CSS);
     host.innerHTML =
-      '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Update Progress LoP</p><p class="section-desc" style="margin:0 0 6px;">Status mengikuti sheet sumber (hanya tampil). Update bisa diisi untuk LoP tahap <b>Instalasi</b> ('+nIns+') dan <b>Finish Instalasi</b> ('+nFin+').</p>' +
+      '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Update Progress LoP</p><p class="section-desc" style="margin:0 0 6px;">Status mengikuti sheet sumber (hanya tampil). Update bisa diisi untuk LoP tahap <b>Instalasi</b> ('+nIns+') dan <b>Finish Instalasi</b> ('+nFin+').</p>' + ihldNote(all, P) +
       '<div class="pg-bar2"><div class="pg-seg">' + Object.keys(PR).map(function(k){ return '<button type="button" class="pg-prog'+(S.prog===k?' on':'')+'" data-p="'+k+'">'+PR[k].label+'</button>'; }).join('') + '</div>' +
       '<div class="pg-fl"><span>Branch</span><select id="pgBr"><option value="">Semua</option>'+brs.map(function(b){ return '<option'+(b===S.branch?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' +
       '<div class="pg-fl"><span>Umur update</span><select id="pgStale">'+[[0,'Semua LoP'],[3,'> 3 hari'],[7,'> 7 hari'],[14,'> 14 hari']].map(function(x){ return '<option value="'+x[0]+'"'+(S.stale==x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></div>' +
@@ -106,6 +125,7 @@
         return '<div class="pg-item'+(S.sel===o.id?' on':'')+'" data-id="'+esc(o.id)+'"><div class="pg-id">'+esc(o.id)+' · '+esc(o.br)+(o.sto?' · '+esc(o.sto):'')+'</div><div class="pg-nm">'+esc(o.nama)+'</div><div class="pg-sub"><span class="pg-pill st">'+esc(strip(o.st)||'—')+'</span>'+(o.ok ? agePill(o) : '<span class="pg-pill warn">tidak bisa diupdate</span>')+(o.ovr?'<span class="pg-pill st" title="Ada update dari dashboard">via dashboard</span>':'')+(o.komit?'<span>GL: '+esc(o.komit)+'</span>':'')+'</div></div>'; }).join('') || '<div class="pg-item" style="cursor:default;color:#5b6675;">Tidak ada LoP tahap Instalasi / Finish Instalasi yang cocok.</div>') + (items.length > 150 ? '<div class="pg-item" style="cursor:default;color:#5b6675;">… +'+(items.length-150)+' lagi, persempit dengan filter/cari.</div>' : '') + '</div>' +
       '<div class="pg-form" id="pgForm">' + formHtml(all, P) + '</div></div></div>';
     bind(host, P, all);
+    host.setAttribute('data-sel', S.sel || '');
     if(dr && dr.id === S.sel && dr.prog === S.prog && document.getElementById('pgDet')){ var sv = function(id, v){ var e = document.getElementById(id); if(e && v) e.value = v; }; sv('pgDet', dr.det); mats().forEach(function(m, i){ sv('pgM_' + m.k, dr.mat[i]); }); }
   }
   function planFh(r, P){ var o = {}, any = false; MAT_FH.forEach(function(m){ o[m.k] = num(P.get(r, m.col)); if(o[m.k]) any = true; }); return any ? o : null; }
@@ -114,18 +134,19 @@
     if(!S.sel) return '<p style="color:#5b6675;font-size:13px;margin:0;">← Pilih LoP dulu untuk mengisi update.</p>';
     var r = all.filter(function(x){ return P.get(x,'ID-IHLD') === S.sel; })[0]; if(!r) return '<p>LoP tidak ditemukan.</p>';
     var st = P.get(r,'Status'), ok = eligible(st), cur = P.get(r,'DETAIL STATUS'), hist = S.hist[S.prog + '|' + S.sel];
-    var plan = S.prog === 'FH' ? planFh(r, P) : planOf(S.sel), ak = (S.akum[S.prog] || {})[S.sel] || {};
+    var fromIhld = !!ihldMats(S.sel), plan = fromIhld ? S.ihld[S.sel] : (S.prog === 'FH' ? planFh(r, P) : planOf(S.sel)), ak = (S.akum[S.prog] || {})[S.sel] || {};
     var head = '<div class="pg-id">'+esc(S.sel)+' · '+esc(P.get(r,'BRANCH FMC'))+' · '+esc(P.get(r,'STO'))+'</div><div class="pg-nm" style="font-size:15px;">'+esc(P.get(r,'NAMA LOP'))+'</div>' +
       '<div class="pg-ro"><span>Status</span><b>'+esc(st||'—')+'</b><span>Sub Status</span><b>'+esc(P.get(r,'SUB STATUS KONS')||'—')+'</b><span>Komitmen GL</span><b>'+esc(P.get(r,'KOMITMEN GOLIVE')||'—')+'</b>'+(P.get(r,'Mitra')?'<span>Mitra</span><b>'+esc(P.get(r,'Mitra'))+'</b>':'')+(P.get(r,'PORT PLAN')?'<span>Port plan</span><b>'+esc(P.get(r,'PORT PLAN'))+'</b>':'')+'</div>' +
       '<div class="pg-cur" title="'+esc(cur)+'">'+esc(cur.slice(0,380) || '(belum ada detail status)')+'</div>';
     if(!ok) return head + '<div class="pg-lock">Update hanya bisa diisi untuk LoP tahap <b>Instalasi</b> atau <b>Finish Instalasi</b>. Status LoP ini: '+esc(strip(st)||'—')+'.</div>';
-    var planNote = S.planState[S.prog] === 'loading' ? 'memuat plan…' : (S.prog === 'TA' || S.prog === 'FH' ? (plan ? '' : 'plan material tidak ditemukan untuk LoP ini') : 'plan material belum tersedia untuk ' + PR[S.prog].label);
+    var planNote = fromIhld ? '' : (S.planState[S.prog] === 'loading' ? 'memuat plan…' : (S.prog === 'TA' || S.prog === 'FH' ? (plan ? '' : 'plan material tidak ditemukan untuk LoP ini') : 'plan material belum tersedia untuk ' + PR[S.prog].label));
+    var planSrc = fromIhld ? 'Plan dari desain iHLD' + (S.ihldDate[S.sel] ? ' (BoQ diambil ' + S.ihldDate[S.sel] + ')' : '') : '';
     var rows = mats().map(function(m){
       var pl = plan ? num(plan[m.k]) : 0, tot = num(ak[m.k]), pct = pl ? Math.min(100, Math.round(tot / pl * 100)) : null;
       if(plan && !pl && !tot) return '';   // material yang tidak ada di plan disembunyikan
       return '<tr><td>'+m.h+' <span style="color:#8a94a3">('+m.u+')</span>'+(pct !== null ? '<div class="pg-bar"><i style="width:'+pct+'%"></i></div>' : '')+'</td><td>'+fmt(pl)+'</td><td>'+fmt(tot)+(pct !== null ? ' <span style="color:#5b6675">('+pct+'%)</span>' : '')+'</td><td><input type="number" step="any" id="pgM_'+m.k+'" placeholder="0"></td></tr>'; }).join('');
     return head +
-      '<label>Progres material</label>' + (planNote ? '<div style="font-size:11px;color:#9a6200;">'+planNote+'</div>' : '') +
+      '<label>Progres material</label>' + (planNote ? '<div style="font-size:11px;color:#9a6200;">'+planNote+'</div>' : '') + (planSrc ? '<div style="font-size:11px;color:#1f7a45;">'+esc(planSrc)+'</div>' : '') +
       '<table class="pg-mat"><thead><tr><th>Material</th><th>Plan</th><th>Terpasang</th><th>+ Hari ini</th></tr></thead><tbody>'+(rows || '<tr><td colspan="4" style="text-align:center;color:#5b6675;">Tidak ada material di plan.</td></tr>')+'</tbody></table>' +
       '<div class="pg-row2"><div><label>Pengupdate</label><input id="pgWho" value="'+esc(ls(LS.who))+'" placeholder="nama"></div><div></div></div>' +
       '<label>Keterangan progres hari ini</label><textarea id="pgDet" placeholder="contoh: tanam tiang 12 batang, tarik kabel 300m, menunggu izin kades…"></textarea>' +
@@ -134,7 +155,7 @@
       '<div class="pg-hist"><b style="font-size:12px;">Riwayat update</b>' + (hist ? (hist.length ? hist.map(function(h){ return '<div class="pg-h"><b>'+esc(h.waktu)+'</b> · '+esc(h.pengupdate||'—')+(h.material?'<br><span style="color:#1f7a45">'+esc(h.material)+'</span>':'')+(h.detail?'<br>'+esc(h.detail):'')+'</div>'; }).join('') : '<div class="pg-h" style="color:#5b6675;">Belum ada riwayat.</div>') : '<div class="pg-h" style="color:#5b6675;">'+(api()?'Memuat…':'Hubungkan penyimpanan dulu (Pengaturan).')+'</div>') + '</div>';
   }
   function setMsg(t, c){ S.msg = t; S.msgCls = c || 'info'; }
-  function matText(mat){ return mats().filter(function(m){ return mat && mat[m.k]; }).map(function(m){ return m.h + ' ' + (mat[m.k] > 0 ? '+' : '') + mat[m.k] + ' ' + m.u; }).join(', '); }
+  function matText(mat){ var lab = {}; MAT_TA.concat(MAT_FH).forEach(function(m){ lab[m.k] = m; }); return Object.keys(mat || {}).filter(function(k){ return mat[k]; }).map(function(k){ var m = lab[k]; return (m ? m.h : k) + ' ' + (mat[k] > 0 ? '+' : '') + mat[k] + ' ' + (m ? m.u : unitOf(k)); }).join(', '); }
   function bind(host, P, all){
     var $ = function(id){ return document.getElementById(id); };
     host.querySelectorAll('.pg-prog').forEach(function(b){ b.onclick = function(){ S.prog = b.dataset.p; S.sel = null; S.branch = ''; S.msg = ''; if(PR[S.prog].open) PR[S.prog].open(); loadOver(); loadPlan(); render(); if(PR[S.prog].open) setTimeout(render, 2500); }; });
@@ -166,6 +187,21 @@
   function loadOver(){
     var pr = S.prog; if(!api() || S._ovLoading === pr) return; S._ovLoading = pr;
     call({ action:'latest', program:pr }).then(function(j){ S._ovLoading = null; if(j.ok){ S.over[pr] = j.items || {}; S.akum[pr] = j.akum || {}; if(S.prog === pr) render(); } }).catch(function(){ S._ovLoading = null; });
+  }
+  function loadIhld(){
+    if(S.ihldState === 'loading' || (S.ihldAt && Date.now() - S.ihldAt < 120000)) return; S.ihldState = 'loading';
+    var u = 'https://docs.google.com/spreadsheets/d/' + PLAN_SHEET + '/gviz/tq?tqx=out:csv&gid=' + IHLD_GID;
+    (async function(){
+      try{
+        var res = await universalFetch(u, {cache:'no-store'}); if(!res.ok) throw new Error('HTTP ' + res.status);
+        var d = Papa.parse(await res.text(), {header:false, skipEmptyLines:true}).data; if(!d.length || String(d[0][0]).trim().toUpperCase() !== 'ID-IHLD') throw new Error('header');
+        var h = d[0].map(function(x){ return String(x).trim(); }), c0 = h.indexOf('KML LINK') + 1, iDate = h.indexOf('DIAMBIL'), iBoq = h.indexOf('BOQ'), cols = [], map = {}, dates = {};
+        for(var j = c0; j < h.length; j++){ if(h[j]) cols.push(h[j]); }
+        d.slice(1).forEach(function(r){ var id = String(r[0] || '').trim(); if(!id || (iBoq >= 0 && String(r[iBoq]).trim() !== 'OK')) return; var o = {}; for(var j = c0; j < h.length; j++){ var v = num(r[j]); if(v > 0) o[h[j]] = v; } map[id] = o; if(iDate >= 0) dates[id] = String(r[iDate] || '').trim(); });
+        S.ihld = map; S.ihldCols = cols; S.ihldDate = dates; S.ihldMats = {}; S.ihldState = 'ok'; S.ihldAt = Date.now();
+      }catch(e){ S.ihldState = 'err'; S.ihldAt = Date.now(); }
+      render();
+    })();
   }
   function loadPlan(){
     var pr = S.prog, gid = PLAN_GID[pr]; if(!gid || S.plan[pr] || S.planState[pr] === 'loading') return;
@@ -205,5 +241,5 @@
       ['pgDet'].concat(mats().map(function(m){ return 'pgM_' + m.k; })).forEach(function(id){ var e = document.getElementById(id); if(e) e.value = ''; });
     }).catch(function(e){ S.busy = false; setMsg('Gagal menyimpan: ' + e.message + '. Isianmu masih ada, bisa disalin dulu.', 'err'); render(); });
   }
-  window.progOpen = function(){ render(); loadOver(); loadPlan(); };
+  window.progOpen = function(){ render(); loadOver(); loadPlan(); loadIhld(); };
 })();
