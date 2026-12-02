@@ -16,9 +16,9 @@ const ID_SOURCES = [
 ];
 /* Kosongkan = tab hasil ditulis di spreadsheet utama. Kalau sering timeout, buat spreadsheet kosong baru dan isi ID-nya di sini. */
 const OUT_SS = '';
-const TAB_PLAN = 'PLAN_IHLD', TAB_FILES = 'IHLD_FILES', KML_FOLDER = 'KML_IHLD';
-const H_PLAN = ['ID-IHLD', 'KATEGORI', 'DESIGNATOR', 'URAIAN', 'SATUAN', 'VOLUME', 'TOTAL MATERIAL (Rp)', 'TOTAL JASA (Rp)'];
-const H_FILES = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'BARIS BOQ', 'TOTAL BOQ (Rp)', 'KML', 'KML FILE ID', 'KML LINK'];
+const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD';
+/* Satu LoP = satu baris. Kolom tetap di kiri, lalu satu kolom per designator (volume): ODP, TIANG, KABEL. */
+const FIXED = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'TOTAL BOQ (Rp)', 'TOTAL TIANG (unit)', 'TOTAL KABEL (m)', 'TOTAL ODP (unit)', 'KML', 'KML LINK'];
 
 function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function pinOk_(p){ const pin = PropertiesService.getScriptProperties().getProperty('PIN'); return !pin || String(p || '') === pin; }
@@ -86,12 +86,6 @@ function open_(id){
   let err; for(let i = 0; i < 5; i++){ try{ return SpreadsheetApp.openById(id); }catch(e){ err = e; Utilities.sleep(2000 * (i + 1)); } }
   throw err;
 }
-function tab_(name, header){
-  const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(name);
-  if(!sh){ sh = ss.insertSheet(name); sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold'); sh.setFrozenRows(1); }
-  else if(String(sh.getRange(1, 1).getValue()) === header[0] && sh.getLastRow() <= 1 && sh.getRange(1, 1, 1, header.length).getValues()[0].join('|') !== header.join('|')) sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold');
-  return sh;
-}
 function kmlFolder_(){ const it = DriveApp.getFoldersByName(KML_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(KML_FOLDER); }
 function saveKml_(id, b64){
   const folder = kmlFolder_(), name = id + '.kml', blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/vnd.google-earth.kml+xml', name), it = folder.getFilesByName(name);
@@ -109,13 +103,60 @@ function readIds_(){
   });
   return Object.keys(out);
 }
-function doneIds_(){ const sh = tab_(TAB_FILES, H_FILES), n = sh.getLastRow(); if(n < 2) return {}; const v = sh.getRange(2, 1, n - 1, 4).getValues(), o = {}; v.forEach(function(r){ if(String(r[3]).indexOf('OK') === 0) o[String(r[0])] = 1; }); return o; }
+
+/* ---------- tabel lebar: 1 LoP = 1 baris ---------- */
+function desKey_(d){ return String(d).replace(/\s+/g, ' ').trim().toUpperCase(); }
+function katRank_(name){ const k = kategori_(name, ''); return k === 'ODP' ? 0 : (k === 'TIANG' ? 1 : (k === 'KABEL' ? 2 : 3)); }
+function cmpDes_(a, b){ return katRank_(a) - katRank_(b) || a.localeCompare(b, 'en', { numeric: true }); }
+/* rows: [{id,nama,diambil,boq,totalBoq,kml,kmlLink,des:{KEY:vol}}] -> matriks 2D (header + baris) */
+function buildMatrix_(rows){
+  const set = {}; rows.forEach(function(r){ Object.keys(r.des).forEach(function(k){ set[k] = 1; }); });
+  const names = Object.keys(set).sort(cmpDes_), head = FIXED.concat(names), out = [head];
+  rows.forEach(function(r){
+    let t = 0, k = 0, o = 0; Object.keys(r.des).forEach(function(n){ const c = kategori_(n, ''), v = Number(r.des[n]) || 0; if(c === 'TIANG') t += v; else if(c === 'KABEL') k += v; else if(c === 'ODP') o += v; });
+    const row = [r.id, r.nama, r.diambil, r.boq, r.totalBoq, t || '', k || '', o || '', r.kml, r.kmlLink];
+    names.forEach(function(n){ row.push(r.des[n] !== undefined ? r.des[n] : ''); }); out.push(row);
+  });
+  return out;
+}
+function readTable_(sh){
+  const n = sh.getLastRow(), m = sh.getLastColumn(); if(n < 2 || m < FIXED.length) return [];
+  const v = sh.getRange(1, 1, n, m).getValues(), head = v[0].map(String), rows = [];
+  for(let i = 1; i < n; i++){
+    const r = v[i]; if(!String(r[0]).trim()) continue; const des = {};
+    for(let j = FIXED.length; j < m; j++){ if(head[j] && r[j] !== '' && r[j] !== null) des[head[j]] = r[j]; }
+    rows.push({ id: String(r[0]).trim(), nama: r[1], diambil: r[2], boq: r[3], totalBoq: r[4], kml: r[8], kmlLink: r[9], des: des });
+  }
+  return rows;
+}
+function planSheet_(){
+  const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(TAB_PLAN); if(!sh) sh = ss.insertSheet(TAB_PLAN);
+  if(sh.getLastRow() < 1){ sh.getRange(1, 1, 1, FIXED.length).setValues([FIXED]); sh.setFrozenRows(1); sh.setFrozenColumns(2); }
+  return sh;
+}
+function writeTable_(sh, rows){
+  const mat = buildMatrix_(rows), w = mat[0].length, h = mat.length;
+  if(sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
+  if(sh.getMaxRows() < h + 5) sh.insertRowsAfter(sh.getMaxRows(), h + 5 - sh.getMaxRows());
+  sh.clearContents(); sh.getRange(1, 1, h, w).setValues(mat); sh.getRange(1, 1, 1, w).setFontWeight('bold'); sh.setFrozenRows(1); sh.setFrozenColumns(2);
+}
+/* terapkan hasil unduhan: items [{id, nama, totalBoq, des, boqOk, kmlOk, kmlLink}] ke daftar baris */
+function applyUpdates_(rows, ups, now){
+  const byId = {}; rows.forEach(function(r){ byId[r.id] = r; });
+  ups.forEach(function(u){
+    const r = byId[u.id] || (byId[u.id] = { id: u.id, nama: '', diambil: '', boq: '', totalBoq: '', kml: '', kmlLink: '', des: {} });
+    r.diambil = now;
+    if(u.boqStat === 'OK'){ r.boq = 'OK'; r.nama = u.nama || r.nama; r.totalBoq = u.totalBoq; r.des = u.des; } else if(!r.boq || r.boq !== 'OK') r.boq = u.boqStat;
+    if(u.kmlStat === 'OK'){ r.kml = 'OK'; r.kmlLink = u.kmlLink; } else if(r.kml !== 'OK') r.kml = u.kmlStat;
+  });
+  return Object.keys(byId).map(function(k){ return byId[k]; });
+}
 
 function doGet(e){
   const p = (e && e.parameter) || {}; if(!pinOk_(p.pin)) return json_({ ok: false, err: 'PIN salah' });
-  if(p.action === 'ids') return json_({ ok: true, ids: readIds_(), done: Object.keys(doneIds_()) });
+  if(p.action === 'ids'){ const done = readTable_(planSheet_()).filter(function(r){ return r.boq === 'OK'; }).map(function(r){ return r.id; }); return json_({ ok: true, ids: readIds_(), done: done }); }
   if(p.action === 'ping') return json_({ ok: true });
-  return json_({ ok: true, info: 'PlanIhldAPI siap', plan: TAB_PLAN, files: TAB_FILES });
+  return json_({ ok: true, info: 'PlanIhldAPI siap', tab: TAB_PLAN });
 }
 
 function doPost(e){
@@ -123,29 +164,18 @@ function doPost(e){
   try{
     const b = JSON.parse(e.postData.contents || '{}'); if(!pinOk_(b.pin)) return json_({ ok: false, err: 'PIN salah' });
     if(b.action !== 'put') return json_({ ok: false, err: 'aksi tidak dikenal' });
-    const planSh = tab_(TAB_PLAN, H_PLAN), fileSh = tab_(TAB_FILES, H_FILES), res = [], now = new Date();
-    const items = b.items || [], ids = items.map(function(x){ return String(x.id); });
-    /* hapus baris lama LoP yang akan ditulis ulang */
-    const nPlan = planSh.getLastRow(); let keep = [];
-    if(nPlan > 1){ keep = planSh.getRange(2, 1, nPlan - 1, H_PLAN.length).getValues().filter(function(r){ return ids.indexOf(String(r[0])) < 0; }); }
-    const nF = fileSh.getLastRow(); let keepF = [];
-    if(nF > 1){ keepF = fileSh.getRange(2, 1, nF - 1, H_FILES.length).getValues().filter(function(r){ return ids.indexOf(String(r[0])) < 0; }); }
-    const addPlan = [], addFiles = [];
-    items.forEach(function(it){
-      const id = String(it.id); let boqStat = 'KOSONG', nBaris = 0, tot = 0, nama = '', kmlStat = 'KOSONG', fid = '', url = '';
-      try{ if(it.boq){ const r = parseBoqBase64_(it.boq); nama = r.nama; r.items.forEach(function(x){ addPlan.push([id, x.kat, x.des, x.uraian, x.satuan, x.vol, x.mat, x.jasa]); }); nBaris = r.items.length; tot = r.totalMat + r.totalJasa; boqStat = 'OK'; } }catch(err){ boqStat = 'GAGAL: ' + err.message; }
-      try{ if(it.kml){ const k = saveKml_(id, it.kml); fid = k.fileId; url = k.url; kmlStat = 'OK'; } }catch(err){ kmlStat = 'GAGAL: ' + err.message; }
-      addFiles.push([id, nama, now, boqStat, nBaris, tot, kmlStat, fid, url]); res.push({ id: id, boq: boqStat, kml: kmlStat, baris: nBaris });
+    const sh = planSheet_(), now = new Date(), ups = [], res = [];
+    (b.items || []).forEach(function(it){
+      const id = String(it.id), u = { id: id, boqStat: 'KOSONG', kmlStat: 'KOSONG', des: {}, nama: '', totalBoq: '', kmlLink: '' };
+      try{ if(it.boq){ const r = parseBoqBase64_(it.boq); u.nama = r.nama; u.totalBoq = r.totalMat + r.totalJasa; r.items.forEach(function(x){ const k = desKey_(x.des); u.des[k] = (u.des[k] || 0) + x.vol; }); u.boqStat = 'OK'; } }catch(err){ u.boqStat = 'GAGAL: ' + err.message; }
+      try{ if(it.kml){ u.kmlLink = saveKml_(id, it.kml).url; u.kmlStat = 'OK'; } }catch(err){ u.kmlStat = 'GAGAL: ' + err.message; }
+      ups.push(u); res.push({ id: id, boq: u.boqStat, kml: u.kmlStat, kolom: Object.keys(u.des).length });
     });
-    const allP = keep.concat(addPlan), allF = keepF.concat(addFiles);
-    if(nPlan > 1) planSh.getRange(2, 1, nPlan - 1, H_PLAN.length).clearContent();
-    if(allP.length) planSh.getRange(2, 1, allP.length, H_PLAN.length).setValues(allP);
-    if(nF > 1) fileSh.getRange(2, 1, nF - 1, H_FILES.length).clearContent();
-    if(allF.length) fileSh.getRange(2, 1, allF.length, H_FILES.length).setValues(allF);
+    writeTable_(sh, applyUpdates_(readTable_(sh), ups, now));
     return json_({ ok: true, hasil: res });
   }catch(err){ return json_({ ok: false, err: String(err && err.message || err) }); }
   finally{ lock.releaseLock(); }
 }
 
 /* Jalankan sekali dari editor untuk memberi izin Drive + Sheets. */
-function uji(){ tab_(TAB_PLAN, H_PLAN); tab_(TAB_FILES, H_FILES); kmlFolder_(); Logger.log('IDs: ' + readIds_().length); }
+function uji(){ planSheet_(); kmlFolder_(); Logger.log('IDs: ' + readIds_().length); }
