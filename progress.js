@@ -66,6 +66,12 @@
     var c = o.days <= 3 ? 'ok' : (o.days <= 7 ? 'warn' : 'bad'); return '<span class="pg-pill '+c+'">'+(o.days === 0 ? 'hari ini' : o.days + ' hari lalu')+'</span>';
   }
   var CSS = '<style id="pgCss">'+
+    '.pg-bar2{display:flex;gap:12px 14px;flex-wrap:wrap;align-items:flex-end;margin:10px 0 14px;padding:12px 14px;background:#fff;border:1px solid #e1e6ee;border-radius:12px}'+
+    '.pg-seg{display:inline-flex;background:#eef1f6;border-radius:9px;padding:3px;gap:2px}.pg-seg button{border:0;background:transparent;padding:7px 14px;border-radius:7px;font:600 13px inherit;font-family:inherit;color:#4a5668;cursor:pointer}.pg-seg button.on{background:#0a2342;color:#fff;box-shadow:0 1px 3px rgba(10,35,66,.25)}'+
+    '.pg-fl{display:flex;flex-direction:column;gap:3px}.pg-fl>span{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7a8596}.pg-fl select,.pg-fl input{height:34px;border:1px solid #d5dbe5;border-radius:8px;padding:0 10px;background:#fff;font:13px inherit;font-family:inherit;color:#1c2736;min-width:120px}.pg-fl select:focus,.pg-fl input:focus{outline:2px solid #bcd0ea;border-color:#7ea3d4}'+
+    '.pg-q{flex:1;min-width:150px}.pg-q input{width:100%;box-sizing:border-box}'+
+    '.pg-chk{display:flex;gap:6px;align-items:center;font-size:12.5px;color:#334155;height:34px;cursor:pointer}.pg-chk em{color:#8a94a3;font-style:normal}'+
+    '.pg-end{margin-left:auto;display:flex;gap:10px;align-items:center;height:34px}.pg-cnt{font-size:13px;color:#5b6675}.pg-cnt b{font-size:17px;color:#0a2342}.pg-cfg{height:34px;border:1px solid #d5dbe5;background:#f7f9fc;border-radius:8px;padding:0 12px;font:600 12.5px inherit;font-family:inherit;color:#0a2342;cursor:pointer}.pg-cfg:hover{background:#eaf0f8}'+
     '.pg-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 12px}.pg-grid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(340px,1.1fr);gap:14px;align-items:start}'+
     '.pg-list{max-height:72vh;overflow:auto;border:1px solid var(--border,#d9dee6);border-radius:10px;background:#fff}.pg-item{padding:9px 12px;border-bottom:1px solid #edf0f4;cursor:pointer}.pg-item:hover{background:#f4f7fb}.pg-item.on{background:#e8f0fb;box-shadow:inset 3px 0 0 #c8102e}'+
     '.pg-prog.on{background:#0a2342!important;color:#fff!important;border-color:#0a2342!important}.pg-id{font-family:var(--mono,monospace);font-size:11px;color:#5b6675}.pg-nm{font-size:13px;font-weight:600;color:#0a2342;margin:1px 0}.pg-sub{font-size:11px;color:#5b6675;display:flex;gap:6px;flex-wrap:wrap;align-items:center}'+
@@ -88,12 +94,12 @@
     if(!document.getElementById('pgCss')) document.head.insertAdjacentHTML('beforeend', CSS);
     host.innerHTML =
       '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Update Progress LoP</p><p class="section-desc" style="margin:0 0 6px;">Status mengikuti sheet sumber (hanya tampil). Update bisa diisi untuk LoP tahap <b>Instalasi</b> ('+nIns+') dan <b>Finish Instalasi</b> ('+nFin+').</p>' +
-      '<div class="pg-top">' + Object.keys(PR).map(function(k){ return '<button type="button" class="wo-btn pg-prog'+(S.prog===k?' on':'')+'" data-p="'+k+'">'+PR[k].label+'</button>'; }).join('') +
-      '<select id="pgBr" class="period-select"><option value="">Semua Branch</option>'+brs.map(function(b){ return '<option'+(b===S.branch?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select>' +
-      '<select id="pgStale" class="period-select">'+[[0,'Semua LoP'],[3,'Belum update >3 hari'],[7,'Belum update >7 hari'],[14,'Belum update >14 hari']].map(function(x){ return '<option value="'+x[0]+'"'+(S.stale==x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select>' +
-      '<label style="font-size:12px;display:flex;gap:4px;align-items:center;"><input type="checkbox" id="pgAll"'+(S.showAll?' checked':'')+'> tampilkan semua status (lihat saja)</label>' +
-      '<input type="text" id="pgQ" placeholder="Cari ID / nama / STO…" value="'+esc(S.q)+'" style="flex:1;min-width:160px;"><span class="count">'+items.length+' LoP</span>' +
-      '<button type="button" class="download-btn" id="pgCfg" style="margin-top:0;">Pengaturan'+(ak?'':' ⚠')+'</button></div>' +
+      '<div class="pg-bar2"><div class="pg-seg">' + Object.keys(PR).map(function(k){ return '<button type="button" class="pg-prog'+(S.prog===k?' on':'')+'" data-p="'+k+'">'+PR[k].label+'</button>'; }).join('') + '</div>' +
+      '<div class="pg-fl"><span>Branch</span><select id="pgBr"><option value="">Semua</option>'+brs.map(function(b){ return '<option'+(b===S.branch?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' +
+      '<div class="pg-fl"><span>Umur update</span><select id="pgStale">'+[[0,'Semua LoP'],[3,'> 3 hari'],[7,'> 7 hari'],[14,'> 14 hari']].map(function(x){ return '<option value="'+x[0]+'"'+(S.stale==x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></div>' +
+      '<div class="pg-fl pg-q"><span>Cari</span><input type="text" id="pgQ" placeholder="ID / nama / STO…" value="'+esc(S.q)+'"></div>' +
+      '<label class="pg-chk"><input type="checkbox" id="pgAll"'+(S.showAll?' checked':'')+'> Semua status <em>(lihat saja)</em></label>' +
+      '<div class="pg-end"><span class="pg-cnt"><b>'+items.length+'</b> LoP</span><button type="button" class="pg-cfg" id="pgCfg">Pengaturan'+(ak?'':' ⚠')+'</button></div></div>' +
       '<div id="pgCfgBox" style="display:none;" class="pg-msg info"><b>Koneksi penyimpanan</b><br>URL Apps Script (/exec) dari ProgressAPI.gs:<input id="pgUrl" value="'+esc(ls(LS.url) || PROGRESS_API_URL)+'" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"> PIN (kalau diset):<input id="pgPin" type="password" value="'+esc(ls(LS.pin))+'" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"><button type="button" class="download-btn" id="pgCfgSave" style="margin-top:4px;">Simpan pengaturan</button></div>' +
       (all.length ? '' : '<div class="state-msg"><p>Data '+P.label+' belum termuat. '+(S.prog==='MAI'?'Memuat…':'Buka halaman '+P.label+' dulu, atau tunggu sebentar.')+'</p></div>') +
       '<div class="pg-grid"><div class="pg-list" id="pgList">' + (items.slice(0, 150).map(function(o){
