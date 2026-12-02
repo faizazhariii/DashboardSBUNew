@@ -719,6 +719,7 @@
       <button class="page-tab" id="tabBtnPt3" type="button">Telkom Akses</button>
       <button class="page-tab" id="tabBtnPt3Fh" type="button">FiberHome</button>
       <button class="page-tab" id="tabBtnPt3Mai" type="button">MAI</button>
+      <button class="page-tab" id="tabBtnProg" type="button">Update Progress</button>
       <button class="page-tab" id="tabBtnResume" type="button">Resume</button>
     </div>
     <button class="page-tab" id="tabBtnHem" data-i="🏠" type="button">HEM</button>
@@ -2790,6 +2791,7 @@
     </div>
     <div id="pageUpd" style="display:none;"><div id="updHost"></div></div>
     <div id="pageBima" style="display:none;"><div id="bimaHost"></div></div>
+    <div id="pageProg" style="display:none;"><div id="progHost"></div></div>
     <div id="pageMbbKml" style="display:none;"><div id="mbbKmlHost"></div></div>
     <div id="pageSto" style="display:none;"><div id="stoHost"></div></div>
     <div id="pageGolive" style="display:none;">
@@ -6363,7 +6365,7 @@ document.getElementById('oloNextPage').onclick = ()=>{ oloCurrentPage++; oloRend
 
 /* ---------- Tab switching (3 tab) ---------- */
 function switchTab(active){
-  const tabs = { pt2:['tabBtnPT2','pagePT2'], hem:['tabBtnHem','pageHem'], olo:['tabBtnOlo','pageOlo'], mbb:['tabBtnMbb','pageMbb'], mbbKml:['tabBtnMbbKml','pageMbbKml'], pt3:['tabBtnPt3','pagePt3'], pt3fh:['tabBtnPt3Fh','pagePt3Fh'], pt3mai:['tabBtnPt3Mai','pagePt3Mai'], lapPt2:['tabBtnLapPt2','pageLapPt2'], checklist:['tabBtnChecklist','pageChecklist'], needOlt:['tabBtnNeedOlt','pageNeedOlt'], golive:['tabBtnGolive','pageGolive'], upd:['tabBtnUpd','pageUpd'], bima:['tabBtnBima','pageBima'], sto:['tabBtnSto','pageSto'], brt:['tabBtnBrt','pageBrt'], qe:['tabBtnQe','pageQe'], qeLp:['tabBtnQeLp','pageQeLp'], qeDusem:['tabBtnQeDusem','pageQeDusem'], rekapPpt:['tabBtnRekapPpt','pageRekapPpt'], prio:['tabBtnPrio','pagePrio'], kml:['tabBtnKml','pageKml'], resume:['tabBtnResume','pageResume'], };
+  const tabs = { pt2:['tabBtnPT2','pagePT2'], hem:['tabBtnHem','pageHem'], olo:['tabBtnOlo','pageOlo'], mbb:['tabBtnMbb','pageMbb'], mbbKml:['tabBtnMbbKml','pageMbbKml'], pt3:['tabBtnPt3','pagePt3'], pt3fh:['tabBtnPt3Fh','pagePt3Fh'], pt3mai:['tabBtnPt3Mai','pagePt3Mai'], prog:['tabBtnProg','pageProg'], lapPt2:['tabBtnLapPt2','pageLapPt2'], checklist:['tabBtnChecklist','pageChecklist'], needOlt:['tabBtnNeedOlt','pageNeedOlt'], golive:['tabBtnGolive','pageGolive'], upd:['tabBtnUpd','pageUpd'], bima:['tabBtnBima','pageBima'], sto:['tabBtnSto','pageSto'], brt:['tabBtnBrt','pageBrt'], qe:['tabBtnQe','pageQe'], qeLp:['tabBtnQeLp','pageQeLp'], qeDusem:['tabBtnQeDusem','pageQeDusem'], rekapPpt:['tabBtnRekapPpt','pageRekapPpt'], prio:['tabBtnPrio','pagePrio'], kml:['tabBtnKml','pageKml'], resume:['tabBtnResume','pageResume'], };
   Object.keys(tabs).forEach(key=>{
     const [btnId, pageId] = tabs[key];
     const isActive = key === active;
@@ -6380,6 +6382,7 @@ document.getElementById('tabBtnMbb').onclick = ()=> switchTab('mbb');
 document.getElementById('tabBtnMbbKml').onclick = ()=> { switchTab('mbbKml'); if(window.mbbKmlOpen) window.mbbKmlOpen(); };
 document.getElementById('tabBtnPt3').onclick = ()=> switchTab('pt3');
 document.getElementById('tabBtnPt3Fh').onclick = ()=> switchTab('pt3fh');
+document.getElementById('tabBtnProg').onclick = ()=> { switchTab('prog'); if(window.progOpen) window.progOpen(); };
 document.getElementById('tabBtnPt3Mai').onclick = ()=> { switchTab('pt3mai'); if(window.pt3maiOpen) window.pt3maiOpen(); };
 document.getElementById('tabBtnLapPt2').onclick = ()=> switchTab('lapPt2');
 document.getElementById('tabBtnChecklist').onclick = ()=> switchTab('checklist');
@@ -13095,6 +13098,7 @@ oloLoadDataAuto();
 <script src="stomaster.js?v=20261115a"></script>
 <script src="stopage.js?v=20261115a"></script>
 <script src="mbbkml.js?v=20261201a"></script>
+<script src="progress.js?v=20261202b"></script>
 <script>
 /* Dropdown sidebar MBB */
 (function(){
@@ -13114,7 +13118,7 @@ oloLoadDataAuto();
 <script>
 /* Dropdown sidebar PT3 */
 (function(){
-  var GROUP=['pt3','pt3fh','pt3mai','resume'];
+  var GROUP=['pt3','pt3fh','pt3mai','prog','resume'];
   var g=document.getElementById('tabBtnPt3Group'), sub=document.getElementById('pt3Sub');
   if(!g||!sub) return;
   g.onclick=function(){ var o=sub.classList.toggle('open'); g.setAttribute('aria-expanded',o?'true':'false'); };
