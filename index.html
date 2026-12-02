@@ -9231,6 +9231,7 @@ const _woDate = v => { const d = parseDMY(v); return d ? d.getTime() : 0; };
 const PT3_COLS = [
   {k:'id',    label:'ID',            stk:1, val:r=>pt3Get(r,'ID-IHLD')},
   {k:'lop',   label:'Nama LOP',      cls:'name', stk2:1, val:r=>pt3Get(r,'NAMA LOP')},
+  {k:'kml',   label:'KML',           val:r=>(window.KML_IHLD&&window.KML_IHLD[String(pt3Get(r,'ID-IHLD')||'').trim()])?'Ada KML':'', html:r=>window.kmlIhldCell?kmlIhldCell(pt3Get(r,'ID-IHLD')):'—'},
   {k:'branch',label:'Branch',        val:r=>pt3Get(r,'BRANCH FMC')},
   {k:'sto',   label:'STO',           val:r=>pt3Get(r,'STO')},
   {k:'mitra', label:'Mitra',         val:r=>pt3Get(r,'Mitra')},
@@ -9621,7 +9622,8 @@ function pt3RenderTable(){
       let v = c.val(row)||'';
       let inner;
       if(c.my) return `<td class="my"><input class="wo-my" data-id="${_woEsc(pt3Get(row,'ID-IHLD'))}" value="${_woEsc(v)}" placeholder="Tulis update..." title="Tersimpan otomatis di browser ini"></td>`;
-      if(c.pill) inner = v ? `<span class="wo-pill ${cat}">${_woEsc(v)}</span>` : '—';
+      if(c.html) inner = c.html(row);
+      else if(c.pill) inner = v ? `<span class="wo-pill ${cat}">${_woEsc(v)}</span>` : '—';
       else if(c.k==='detail') inner = v ? `<div class="wo-detail" title="${_woEsc(v)}">${_woEsc(v.replace(/\s*\n\s*/g,' • '))}</div>` : '—';
       else if(c.fmt) inner = _woEsc(c.fmt(v));
       else if(c.gap){ const n=c.sv(row); inner = v && v!=='—' ? `<span class="wo-gap ${n>25?'bad':(n>15?'warn':'')}">${_woEsc(v)}</span>` : '—'; }
@@ -10849,6 +10851,7 @@ function pt3fhMySave(id,t){ const m=pt3fhMyLoad(); if(t) m[id]={t,ts:Date.now()}
 const PT3FH_COLS = [
   {k:'id',    label:'ID',            stk:1, val:r=>pt3fhGet(r,'ID-IHLD')},
   {k:'lop',   label:'Nama LOP',      cls:'name', stk2:1, val:r=>pt3fhGet(r,'NAMA LOP')},
+  {k:'kml',   label:'KML',           val:r=>(window.KML_IHLD&&window.KML_IHLD[String(pt3fhGet(r,'ID-IHLD')||'').trim()])?'Ada KML':'', html:r=>window.kmlIhldCell?kmlIhldCell(pt3fhGet(r,'ID-IHLD')):'—'},
   {k:'branch',label:'Branch',        val:r=>pt3fhGet(r,'BRANCH FMC')},
   {k:'sto',   label:'STO',           val:r=>pt3fhGet(r,'STO')},
   {k:'mitra', label:'Mitra',         val:r=>pt3fhGet(r,'Mitra')},
@@ -11131,7 +11134,8 @@ function pt3fhRenderTable(){
       let v = c.val(row)||'';
       let inner;
       if(c.my) return `<td class="my"><input class="wo-my" data-id="${_woEsc(pt3fhGet(row,'ID-IHLD'))}" value="${_woEsc(v)}" placeholder="Tulis update..." title="Tersimpan otomatis di browser ini"></td>`;
-      if(c.pill) inner = v ? `<span class="wo-pill ${cat}">${_woEsc(v)}</span>` : '—';
+      if(c.html) inner = c.html(row);
+      else if(c.pill) inner = v ? `<span class="wo-pill ${cat}">${_woEsc(v)}</span>` : '—';
       else if(c.k==='detail') inner = v ? `<div class="wo-detail" title="${_woEsc(v)}">${_woEsc(v.replace(/\s*\n\s*/g,' • '))}</div>` : '—';
       else if(c.fmt) inner = _woEsc(c.fmt(v));
       else if(c.gap){ const n=c.sv(row); inner = v && v!=='—' ? `<span class="wo-gap ${n>25?'bad':(n>15?'warn':'')}">${_woEsc(v)}</span>` : '—'; }
@@ -12042,6 +12046,7 @@ function pt3maiMySave(id,t){ const m=pt3maiMyLoad(); if(t) m[id]={t,ts:Date.now(
 const PT3MAI_COLS = [
   {k:'id',    label:'ID',            stk:1, val:r=>pt3maiGet(r,'ID-IHLD')},
   {k:'lop',   label:'Nama LOP',      cls:'name', stk2:1, val:r=>pt3maiGet(r,'NAMA LOP')},
+  {k:'kml',   label:'KML',           val:r=>(window.KML_IHLD&&window.KML_IHLD[String(pt3maiGet(r,'ID-IHLD')||'').trim()])?'Ada KML':'', html:r=>window.kmlIhldCell?kmlIhldCell(pt3maiGet(r,'ID-IHLD')):'—'},
   {k:'branch',label:'Branch',        val:r=>pt3maiGet(r,'BRANCH FMC')},
   {k:'sto',   label:'STO',           val:r=>pt3maiGet(r,'STO')},
   {k:'mitra', label:'Mitra',         val:r=>pt3maiGet(r,'Mitra')},
@@ -12324,7 +12329,8 @@ function pt3maiRenderTable(){
       let v = c.val(row)||'';
       let inner;
       if(c.my) return `<td class="my"><input class="wo-my" data-id="${_woEsc(pt3maiGet(row,'ID-IHLD'))}" value="${_woEsc(v)}" placeholder="Tulis update..." title="Tersimpan otomatis di browser ini"></td>`;
-      if(c.pill) inner = v ? `<span class="wo-pill ${cat}">${_woEsc(v)}</span>` : '—';
+      if(c.html) inner = c.html(row);
+      else if(c.pill) inner = v ? `<span class="wo-pill ${cat}">${_woEsc(v)}</span>` : '—';
       else if(c.k==='detail') inner = v ? `<div class="wo-detail" title="${_woEsc(v)}">${_woEsc(v.replace(/\s*\n\s*/g,' • '))}</div>` : '—';
       else if(c.fmt) inner = _woEsc(c.fmt(v));
       else if(c.gap){ const n=c.sv(row); inner = v && v!=='—' ? `<span class="wo-gap ${n>25?'bad':(n>15?'warn':'')}">${_woEsc(v)}</span>` : '—'; }
@@ -13109,11 +13115,11 @@ oloLoadDataAuto();
 </script>
 <script src="ppt-rekap.js?v=20261120a"></script>
 <script src="monitor.js?v=20261103b"></script>
-<script src="kml-links.js?v=20261120b"></script>
+<script src="kml-links.js?v=20261203a"></script>
 <script src="qe-recap.js?v=20261116a"></script>
 <script src="topo.js?v=20261111e"></script>
 <script src="kml.js?v=20261111h"></script>
-<script src="wotable.js?v=20261120g"></script>
+<script src="wotable.js?v=20261203a"></script>
 <script src="idleport.js?v=20261112"></script>
 <script src="needoltcap.js?v=20261115c"></script>
 <script src="updates.js?v=20261115a"></script>

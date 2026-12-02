@@ -351,6 +351,7 @@
     cols:[
       {k:'ihld', label:'IHLD', stk:1, val:function(r){ return hemGet(r,'IHLD'); }},
       {k:'nama', label:'Nama LOP', cls:'name', stk2:1, val:function(r){ return hemGet(r,'NAMA LOP'); }},
+      {k:'kml', label:'KML', val:function(r){ return (window.KML_IHLD && window.KML_IHLD[String(hemGet(r,'IHLD')||'').trim()]) ? 'Ada KML' : 'Belum ada'; }, html:function(r){ return window.kmlIhldCell ? kmlIhldCell(hemGet(r,'IHLD')) : '—'; }},
       {k:'tipe', label:'Tipe Desain', val:function(r){ return hemGet(r,'TIPE DESAIN'); }},
       {k:'tipe2', label:'Tipe Desain 2', val:function(r){ return hemGet(r,'TIPE DESAIN 2'); }},
       {k:'witel', label:'Witel', val:function(r){ return hemGet(r,'WITEL'); }},

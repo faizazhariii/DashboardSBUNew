@@ -118,4 +118,25 @@
     return changed;
   };
   window.addEventListener('load', function(){ setTimeout(function(){ window.kmlLiveSync && kmlLiveSync(); }, 2500); });
+
+  /* KML per ID-IHLD dari tab PLAN_IHLD (diisi sinkron iHLD): dipakai kolom KML di PT3 TA/FH/MAI & HEM */
+  const IHLD_SHEET = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', IHLD_GID = '711597840';
+  window.KML_IHLD = {};
+  window.kmlIhldCell = function(id){
+    const u = window.KML_IHLD[String(id||'').trim()];
+    return u ? `<a href="${u}" target="_blank" rel="noopener" title="Buka KML dari iHLD (Google Drive)" style="font-weight:700;text-decoration:none;">KML</a>` : '—';
+  };
+  window.kmlIhldLoad = async function(){
+    try{
+      const r = await fetch('https://docs.google.com/spreadsheets/d/' + IHLD_SHEET + '/gviz/tq?tqx=out:csv&gid=' + IHLD_GID, {cache:'no-store'}); if(!r.ok) return;
+      const d = Papa.parse(await r.text(), {header:false, skipEmptyLines:true}).data; if(!d.length || String(d[0][0]).trim().toUpperCase() !== 'ID-IHLD') return;
+      const h = d[0].map(x=>String(x).trim()), iL = h.indexOf('KML LINK'), m = {};
+      if(iL < 0) return;
+      d.slice(1).forEach(row=>{ const id = String(row[0]||'').trim(), u = String(row[iL]||'').trim(); if(id && /^https?:/i.test(u)) m[id] = u; });
+      window.KML_IHLD = m;
+      ['pt3RenderTable','pt3fhRenderTable','pt3maiRenderTable','hemRenderTable'].forEach(f=>{ try{ window[f] && window[f](); }catch(e){} });
+      document.dispatchEvent(new Event('kmlihld'));
+    }catch(e){}
+  };
+  window.addEventListener('load', function(){ setTimeout(function(){ window.kmlIhldLoad && kmlIhldLoad(); }, 1500); });
 })();
