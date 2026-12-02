@@ -2,7 +2,9 @@
  * PROGRESS API — terima "Update Progress" dari Dashboard / Mini Web, tulis ke sheet.
  * ---------------------------------------------------------------
  *  - Tiap update dicatat (hanya tambah baris) di tab LOG_PROGRESS pada spreadsheet utama.
- *  - Baris LoP di sheet sumber ikut diperbarui: Status, Sub Status, Komitmen Golive, Detail Status.
+ *  - MAI (data biasa): baris LoP di sheet ikut diperbarui (Status, Sub Status, Komitmen, Detail).
+ *  - TA & FH: tab "PT3 UNDER TA/FH" berisi IMPORTRANGE (formula spill) — MENULIS ke sel-selnya akan MERUSAK impor (#REF!).
+ *    Karena itu untuk TA/FH update hanya dicatat di LOG_PROGRESS (tulis:false), dan dashboard menampilkannya sebagai overlay.
  *    Detail Status diisi format "d/m teks" (TA/MAI: ditaruh di DEPAN, FH: ditaruh di BELAKANG — sesuai kebiasaan tiap sheet).
  *    Perubahan ini otomatis terdeteksi bot "PERUBAHAN LoP" dan halaman Update Terbaru.
  *
@@ -18,12 +20,12 @@
  */
 const LOG_SS_ID = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
 const TAB_LOG_PROGRESS = 'LOG_PROGRESS';
-const HDR_LOG_PROGRESS = ['waktu', 'program', 'id', 'nama', 'pengupdate', 'status', 'sub_status', 'komitmen', 'detail', 'catatan_sistem'];
+const HDR_LOG_PROGRESS = ['waktu', 'program', 'id', 'nama', 'pengupdate', 'status', 'sub_status', 'komitmen', 'detail', 'catatan_sistem', 'awal_status', 'awal_sub', 'awal_komit'];
 
 const PROGRAMS = {
-  TA:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 1041674095, id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'prepend' },
-  FH:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 745436831,  id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'append' },
-  MAI: { ss: '1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k', gid: 0,           id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'prepend' }
+  TA:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 1041674095, id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'prepend', tulis: false },
+  FH:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 745436831,  id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'append', tulis: false },
+  MAI: { ss: '1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k', gid: 0,           id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'prepend', tulis: true }
 };
 
 function norm_(s){ return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toUpperCase(); }
@@ -62,6 +64,7 @@ function doGet(e){
     if(pin && p.pin !== pin) return json_({ ok: false, error: 'PIN salah' });
     if(p.action === 'ping') return json_({ ok: true, programs: Object.keys(PROGRAMS) });
     if(p.action === 'log') return json_(riwayat_(p.program, p.id));
+    if(p.action === 'latest') return json_(terbaru_(p.program));
     if(p.action === 'update') return json_(update_(p));
     return json_({ ok: false, error: 'action tidak dikenal' });
   }catch(err){ return json_({ ok: false, error: String(err && err.message || err) }); }
@@ -71,7 +74,7 @@ function doPost(e){
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const pin = PropertiesService.getScriptProperties().getProperty('PIN');
     if(pin && p.pin !== pin) return json_({ ok: false, error: 'PIN salah' });
-    return json_(p.action === 'log' ? riwayat_(p.program, p.id) : update_(p));
+    return json_(p.action === 'log' ? riwayat_(p.program, p.id) : (p.action === 'latest' ? terbaru_(p.program) : update_(p)));
   }catch(err){ return json_({ ok: false, error: String(err && err.message || err) }); }
 }
 
@@ -83,6 +86,21 @@ function riwayat_(program, id){
   return { ok: true, log: rows };
 }
 
+/** Update terakhir per LoP (status/sub/komitmen terbaru + nilai sheet saat itu), untuk overlay di dashboard. */
+function terbaru_(program){
+  const sh = ambilLog_(); if(sh.getLastRow() < 2) return { ok: true, items: {} };
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, HDR_LOG_PROGRESS.length).getValues(), out = {};
+  rows.forEach(function(r){
+    r = r.map(function(x, i){ return i === 0 && x instanceof Date ? x.toISOString() : String(x == null ? '' : x); });
+    if(r[1] !== program) return; const id = String(r[2]); const o = out[id] = out[id] || {};
+    if(r[5]){ o.status = r[5]; o.awalStatus = r[10]; }
+    if(r[6]){ o.sub = r[6]; o.awalSub = r[11]; }
+    if(r[7]){ o.komit = r[7]; o.awalKomit = r[12]; }
+    o.waktu = r[0]; o.pengupdate = r[4]; if(r[8]) o.detail = r[8];
+  });
+  return { ok: true, items: out };
+}
+
 function update_(p){
   const cfg = PROGRAMS[p.program]; if(!cfg) throw new Error('program tidak dikenal: ' + p.program);
   const id = String(p.id || '').trim(); if(!id) throw new Error('id kosong');
@@ -92,6 +110,10 @@ function update_(p){
 
   const lock = LockService.getScriptLock(); if(!lock.tryLock(20000)) throw new Error('server sibuk, coba lagi');
   try{
+    if(!cfg.tulis){
+      ambilLog_().appendRow([new Date(), p.program, id, String(p.nama || ''), p.pengupdate || '', status, sub, komit, detail, 'hanya dicatat (sheet sumber berisi IMPORTRANGE)', String(p.awal_status || ''), String(p.awal_sub || ''), String(p.awal_komit || '')]);
+      return { ok: true, logOnly: true, catatan: [] };
+    }
     const sh = sheetOf_(cfg), h = petaHeader_(sh, cfg);
     const cId = h.map[norm_(cfg.id)];
     const ids = sh.getRange(h.row + 1, cId, Math.max(sh.getLastRow() - h.row, 1), 1).getDisplayValues();
@@ -126,7 +148,7 @@ function update_(p){
         cell.setValue(!lama ? entri : (cfg.mode === 'append' ? lama + ', ' + entri : entri + ', ' + lama));
       }
     }
-    ambilLog_().appendRow([new Date(), p.program, id, nama, p.pengupdate || '', status, sub, komit, detail, catatan.join('; ')]);
+    ambilLog_().appendRow([new Date(), p.program, id, nama, p.pengupdate || '', status, sub, komit, detail, catatan.join('; '), String(p.awal_status || ''), String(p.awal_sub || ''), String(p.awal_komit || '')]);
     return { ok: true, row: row, nama: nama, catatan: catatan };
   } finally { lock.releaseLock(); }
 }
@@ -135,6 +157,7 @@ function update_(p){
 function uji(){
   Object.keys(PROGRAMS).forEach(function(k){
     const cfg = PROGRAMS[k];
+    if(!cfg.tulis){ Logger.log(k + ' → mode catat-saja (tidak menulis ke sheet sumber)'); return; }
     try{ const sh = sheetOf_(cfg), h = petaHeader_(sh, cfg);
       const kolom = ['id', 'nama', 'status', 'sub', 'detail', 'komit'].map(function(x){ return cfg[x] + ':' + (h.map[norm_(cfg[x])] ? 'ok' : 'TIDAK ADA'); }).join(', ');
       Logger.log(k + ' → tab "' + sh.getName() + '", header baris ' + h.row + ', ' + (sh.getLastRow() - h.row) + ' baris | ' + kolom);

@@ -10,7 +10,7 @@
     FH:  { label:'PT3 FH', rows:function(){ return typeof pt3fhRows !== 'undefined' ? pt3fhRows : []; }, get:function(r,n){ return pt3fhGet(r,n); }, open:null },
     MAI: { label:'MAI',    rows:function(){ return typeof pt3maiRows !== 'undefined' ? pt3maiRows : []; }, get:function(r,n){ return pt3maiGet(r,n); }, open:function(){ if(window.pt3maiOpen) window.pt3maiOpen(); } }
   };
-  var S = { prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
+  var S = { over:{}, prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
   var esc = function(t){ return (t==null?'':String(t)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
   var strip = function(s){ return String(s||'').replace(/^\s*\d+(?:\.\d+)*[\.\-\)]?\s*/, '').trim() || String(s||''); };
   var api = function(){ return (ls(LS.url) || PROGRESS_API_URL || '').trim(); };
@@ -27,11 +27,14 @@
       var id = P.get(r,'ID-IHLD'); if(!id) return;
       var st = P.get(r,'Status'), reg = (P.get(r,'REGION FMC') || '').toUpperCase();
       if(reg && reg.indexOf('SUMBAGUT') < 0) return;
-      var drop = /^\s*0\b/.test(st), gl = /GOLIVE|UJI TERIMA|REKON/i.test(strip(st));
+      var ov0 = (S.over[S.prog] || {})[id], stEff = (ov0 && ov0.status && ov0.awalStatus === st) ? ov0.status : st;
+      var drop = /^\s*0\b/.test(stEff), gl = /GOLIVE|UJI TERIMA|REKON/i.test(strip(stEff));
       if(S.onlyOpen && (drop || gl)) return;
       var br = P.get(r,'BRANCH FMC'); if(S.branch && br !== S.branch) return;
       var o = { id:id, nama:P.get(r,'NAMA LOP'), br:br, sto:P.get(r,'STO'), st:st, sub:P.get(r,'SUB STATUS KONS'), komit:P.get(r,'KOMITMEN GOLIVE'), detail:P.get(r,'DETAIL STATUS'), mitra:P.get(r,'Mitra'), port:P.get(r,'PORT PLAN') };
-      var sv = S.saved[S.prog + '|' + id]; if(sv){ if(sv.status) o.st = sv.status; if(sv.sub) o.sub = sv.sub; if(sv.komit) o.komit = sv.komit; o.days = 0; o.just = true; } else o.days = daysSince(o.detail);
+      var ov = (S.over[S.prog] || {})[id];
+      if(ov){ if(ov.status && ov.awalStatus === st){ o.st = ov.status; o.ovr = true; } if(ov.sub && ov.awalSub === o.sub){ o.sub = ov.sub; o.ovr = true; } if(ov.komit && ov.awalKomit === o.komit){ o.komit = ov.komit; o.ovr = true; } if(ov.detail && ov.waktu){ var dd = Math.floor((Date.now() - Date.parse(ov.waktu)) / 86400000); if(!isNaN(dd)) o.ovDays = Math.max(dd, 0); } }
+      var sv = S.saved[S.prog + '|' + id]; if(sv){ if(sv.status) o.st = sv.status; if(sv.sub) o.sub = sv.sub; if(sv.komit) o.komit = sv.komit; o.days = 0; o.just = true; } else { o.days = daysSince(o.detail); if(o.ovDays !== undefined && (o.days === null || o.ovDays < o.days)){ o.days = o.ovDays; o.ovr = true; } }
       if(q && (o.id + ' ' + o.nama + ' ' + o.br + ' ' + o.sto + ' ' + o.st + ' ' + o.mitra).toLowerCase().indexOf(q) < 0) return;
       if(S.stale && !(o.days === null || o.days > S.stale)) return;
       out.push(o);
@@ -74,7 +77,7 @@
       '<div id="pgCfgBox" style="display:none;" class="pg-msg info"><b>Koneksi penyimpanan</b><br>URL Apps Script (/exec) dari ProgressAPI.gs:<input id="pgUrl" value="'+esc(ls(LS.url) || PROGRESS_API_URL)+'" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"> PIN (kalau diset):<input id="pgPin" type="password" value="'+esc(ls(LS.pin))+'" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"><button type="button" class="download-btn" id="pgCfgSave" style="margin-top:4px;">Simpan pengaturan</button></div>' +
       (all.length ? '' : '<div class="state-msg"><p>Data '+P.label+' belum termuat. '+(S.prog==='MAI'?'Memuat…':'Buka halaman '+P.label+' dulu, atau tunggu sebentar.')+'</p></div>') +
       '<div class="pg-grid"><div class="pg-list" id="pgList">' + (items.slice(0, 150).map(function(o){
-        return '<div class="pg-item'+(S.sel===o.id?' on':'')+'" data-id="'+esc(o.id)+'"><div class="pg-id">'+esc(o.id)+' · '+esc(o.br)+(o.sto?' · '+esc(o.sto):'')+'</div><div class="pg-nm">'+esc(o.nama)+'</div><div class="pg-sub"><span class="pg-pill st">'+esc(strip(o.st)||'—')+'</span>'+agePill(o)+(o.komit?'<span>GL: '+esc(o.komit)+'</span>':'')+'</div></div>'; }).join('') || '<div class="pg-item" style="cursor:default;color:#5b6675;">Tidak ada LoP yang cocok.</div>') + (items.length > 150 ? '<div class="pg-item" style="cursor:default;color:#5b6675;">… +'+(items.length-150)+' lagi, persempit dengan filter/cari.</div>' : '') + '</div>' +
+        return '<div class="pg-item'+(S.sel===o.id?' on':'')+'" data-id="'+esc(o.id)+'"><div class="pg-id">'+esc(o.id)+' · '+esc(o.br)+(o.sto?' · '+esc(o.sto):'')+'</div><div class="pg-nm">'+esc(o.nama)+'</div><div class="pg-sub"><span class="pg-pill st">'+esc(strip(o.st)||'—')+'</span>'+agePill(o)+(o.ovr?'<span class="pg-pill st" title="Nilai dari update lewat dashboard (belum ada di sheet sumber)">via dashboard</span>':'')+(o.komit?'<span>GL: '+esc(o.komit)+'</span>':'')+'</div></div>'; }).join('') || '<div class="pg-item" style="cursor:default;color:#5b6675;">Tidak ada LoP yang cocok.</div>') + (items.length > 150 ? '<div class="pg-item" style="cursor:default;color:#5b6675;">… +'+(items.length-150)+' lagi, persempit dengan filter/cari.</div>' : '') + '</div>' +
       '<div class="pg-form" id="pgForm">' + formHtml(all, P) + '</div></div></div>';
     bind(host, P, all);
     if(dr && dr.id === S.sel && dr.prog === S.prog && document.getElementById('pgDet')){ var sv = function(id, v){ var e = document.getElementById(id); if(e && v) e.value = v; }; sv('pgDet', dr.det); sv('pgKomit', dr.komit); sv('pgSt', dr.st); if(dr.st) document.getElementById('pgSt').dispatchEvent(new Event('change')); sv('pgSub', dr.sub); }
@@ -100,7 +103,7 @@
   function setMsg(t, c){ S.msg = t; S.msgCls = c || 'info'; }
   function bind(host, P, all){
     var $ = function(id){ return document.getElementById(id); };
-    host.querySelectorAll('.pg-prog').forEach(function(b){ b.onclick = function(){ S.prog = b.dataset.p; S.sel = null; S.branch = ''; S.msg = ''; if(PR[S.prog].open) PR[S.prog].open(); render(); if(PR[S.prog].open) setTimeout(render, 2500); }; });
+    host.querySelectorAll('.pg-prog').forEach(function(b){ b.onclick = function(){ S.prog = b.dataset.p; S.sel = null; S.branch = ''; S.msg = ''; loadOver(); if(PR[S.prog].open) PR[S.prog].open(); render(); if(PR[S.prog].open) setTimeout(render, 2500); }; });
     $('pgBr').onchange = function(){ S.branch = this.value; render(); };
     $('pgStale').onchange = function(){ S.stale = +this.value; render(); };
     $('pgOpen').onchange = function(){ S.onlyOpen = this.checked; render(); };
@@ -118,12 +121,16 @@
     var g = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
     var P = PR[S.prog], r = P.rows().filter(function(x){ return P.get(x,'ID-IHLD') === S.sel; })[0] || {};
     var st = g('pgSt'), sub = g('pgSub');
-    return { program:S.prog, id:S.sel, status: st && st !== P.get(r,'Status') ? st : '', sub: sub && sub !== P.get(r,'SUB STATUS KONS') ? sub : '', komit:g('pgKomit'), detail:g('pgDet'), pengupdate:g('pgWho') };
+    return { program:S.prog, id:S.sel, status: st && st !== P.get(r,'Status') ? st : '', sub: sub && sub !== P.get(r,'SUB STATUS KONS') ? sub : '', komit:g('pgKomit'), detail:g('pgDet'), pengupdate:g('pgWho'), nama:P.get(r,'NAMA LOP'), awal_status:P.get(r,'Status'), awal_sub:P.get(r,'SUB STATUS KONS'), awal_komit:P.get(r,'KOMITMEN GOLIVE') };
   }
   function call(body){
     var url = api(); if(!url) return Promise.reject(new Error('URL penyimpanan belum diisi (⚙ Pengaturan)'));
     body.pin = ls(LS.pin);
     return fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) }).then(function(r){ return r.json(); });
+  }
+  function loadOver(){
+    var pr = S.prog; if(!api() || S._ovLoading === pr) return; S._ovLoading = pr;
+    call({ action:'latest', program:pr }).then(function(j){ S._ovLoading = null; if(j.ok){ S.over[pr] = j.items || {}; if(S.prog === pr) render(); } }).catch(function(){ S._ovLoading = null; });
   }
   function loadHist(){
     var key = S.prog + '|' + S.sel; if(!S.sel || !api() || S.hist[key]) return;
@@ -139,9 +146,10 @@
       S.busy = false;
       if(!j.ok) throw new Error(j.error || 'gagal');
       S.saved[p.program + '|' + p.id] = { status:p.status, sub:p.sub, komit:p.komit };
+      (S.over[p.program] = S.over[p.program] || {})[p.id] = Object.assign({}, (S.over[p.program] || {})[p.id], p.status ? {status:p.status, awalStatus:p.awal_status} : {}, p.sub ? {sub:p.sub, awalSub:p.awal_sub} : {}, p.komit ? {komit:p.komit, awalKomit:p.awal_komit} : {}, p.detail ? {detail:p.detail, waktu:new Date().toISOString()} : {});
       delete S.hist[p.program + '|' + p.id]; var de = document.getElementById('pgDet'); if(de) de.value = ''; var ke = document.getElementById('pgKomit'); if(ke) ke.value = '';
-      setMsg('✔ Tersimpan ke sheet' + (j.catatan && j.catatan.length ? ' (catatan: ' + j.catatan.join('; ') + ')' : '') + '. Tampilan penuh mengikuti data sheet saat dimuat ulang.', 'ok'); render(); loadHist();
+      setMsg((j.logOnly ? '✔ Tercatat di LOG_PROGRESS (sheet sumber ' + S.prog + ' berisi IMPORTRANGE, jadi tidak ditulis langsung)' : '✔ Tersimpan ke sheet') + (j.catatan && j.catatan.length ? ' (catatan: ' + j.catatan.join('; ') + ')' : '') + '. Tampilan penuh mengikuti data sheet saat dimuat ulang.', 'ok'); render(); loadHist();
     }).catch(function(e){ S.busy = false; setMsg('Gagal menyimpan: ' + e.message + '. Teksmu masih ada di kotak, bisa disalin dulu.', 'err'); render(); });
   }
-  window.progOpen = function(){ ['FH'].forEach(function(){}); render(); };
+  window.progOpen = function(){ render(); loadOver(); };
 })();
