@@ -441,7 +441,17 @@
     .side-toggle{display:none;}
     body.side-collapsed .page-tabs{transform:none;}
     .tab-group{display:none;}
+    .tg-body{display:contents !important;}
   }
+
+
+  /* Grup menu sidebar bisa dilipat (dropdown) */
+  .tab-group.tg-toggle{cursor:pointer;user-select:none;}
+  .tab-group.tg-toggle::before{content:'▾';order:3;font-size:11px;color:#7F95B3;transition:transform .2s;}
+  .tab-group.tg-toggle::after{order:2;}
+  .tab-group.tg-toggle.shut::before{transform:rotate(-90deg);}
+  .tab-group.tg-toggle:hover{color:#fff;}
+  .tg-body.shut{display:none;}
 
   /* Menu QE (dropdown di Tematik) */
   .tab-parent{display:flex;align-items:center;justify-content:space-between;}
@@ -13097,6 +13107,32 @@ oloLoadDataAuto();
 <script src="bima.js?v=20261115f"></script>
 <script src="stomaster.js?v=20261115a"></script>
 <script src="stopage.js?v=20261115a"></script>
+<script>
+/* Grup sidebar jadi dropdown: Program Deployment, Monitoring, Update Progress */
+(function(){
+  var bar = document.querySelector('.page-tabs'); if(!bar) return;
+  var key = 'sideGroups', st = {}; try{ st = JSON.parse(localStorage.getItem(key) || '{}'); }catch(e){}
+  var heads = Array.prototype.slice.call(bar.querySelectorAll(':scope > .tab-group'));
+  heads.forEach(function(h){
+    var body = document.createElement('div'); body.className = 'tg-body';
+    var n = h.nextSibling, moved = [];
+    while(n && !(n.classList && (n.classList.contains('tab-group') || n.classList.contains('side-foot')))){ moved.push(n); n = n.nextSibling; }
+    h.parentNode.insertBefore(body, n); moved.forEach(function(x){ body.appendChild(x); });
+    var name = h.textContent.trim(); h.classList.add('tg-toggle'); h.setAttribute('role','button'); h.tabIndex = 0;
+    var shut = (name in st) ? st[name] : (name === 'Monitoring');   // default: Monitoring tertutup
+    var apply = function(v){ h.classList.toggle('shut', v); body.classList.toggle('shut', v); h.setAttribute('aria-expanded', String(!v)); };
+    apply(shut);
+    var tog = function(){ var v = !h.classList.contains('shut'); apply(v); st[name] = v; try{ localStorage.setItem(key, JSON.stringify(st)); }catch(e){} };
+    h.addEventListener('click', tog); h.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); tog(); } });
+    h._open = function(){ if(h.classList.contains('shut')) apply(false); };
+    body._h = h;
+  });
+  /* grup yang berisi halaman yang BARU dibuka otomatis terbuka (menutup manual tetap bisa) */
+  var openFor = function(t){ var b = t.closest && t.closest('.tg-body'); if(b && b._h) b._h._open(); };
+  new MutationObserver(function(ms){ ms.forEach(function(m){ var t = m.target; if(t.classList && t.classList.contains('page-tab') && t.classList.contains('active') && (m.oldValue || '').split(/\s+/).indexOf('active') < 0) openFor(t); }); })
+    .observe(bar, {subtree:true, attributes:true, attributeFilter:['class'], attributeOldValue:true});
+})();
+</script>
 <script src="mbbkml.js?v=20261201a"></script>
 <script src="progress.js?v=20261202b"></script>
 <script>
