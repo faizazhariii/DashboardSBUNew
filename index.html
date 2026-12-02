@@ -719,7 +719,6 @@
       <button class="page-tab" id="tabBtnPt3" type="button">Telkom Akses</button>
       <button class="page-tab" id="tabBtnPt3Fh" type="button">FiberHome</button>
       <button class="page-tab" id="tabBtnPt3Mai" type="button">MAI</button>
-      <button class="page-tab" id="tabBtnProg" type="button">Update Progress</button>
       <button class="page-tab" id="tabBtnResume" type="button">Resume</button>
     </div>
     <button class="page-tab" id="tabBtnHem" data-i="🏠" type="button">HEM</button>
@@ -737,6 +736,7 @@
       <button class="page-tab" id="tabBtnQe" type="button">QE General</button>
     </div>
     <div class="tab-group">Monitoring</div>
+    <button class="page-tab" id="tabBtnProg" data-i="✍️" type="button">Update Progress</button>
     <button class="page-tab" id="tabBtnUpd" data-i="🆕" type="button">Update Terbaru</button>
     <button class="page-tab" id="tabBtnBima" data-i="📋" type="button">Log BIMA</button>
     <button class="page-tab" id="tabBtnSto" data-i="📍" type="button">Master STO</button>
@@ -13118,7 +13118,7 @@ oloLoadDataAuto();
 <script>
 /* Dropdown sidebar PT3 */
 (function(){
-  var GROUP=['pt3','pt3fh','pt3mai','prog','resume'];
+  var GROUP=['pt3','pt3fh','pt3mai','resume'];
   var g=document.getElementById('tabBtnPt3Group'), sub=document.getElementById('pt3Sub');
   if(!g||!sub) return;
   g.onclick=function(){ var o=sub.classList.toggle('open'); g.setAttribute('aria-expanded',o?'true':'false'); };
