@@ -20,7 +20,11 @@
  */
 const LOG_SS_ID = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
 const TAB_LOG_PROGRESS = 'LOG_PROGRESS';
-const HDR_LOG_PROGRESS = ['waktu', 'program', 'id', 'nama', 'pengupdate', 'status', 'sub_status', 'komitmen', 'detail', 'catatan_sistem', 'awal_status', 'awal_sub', 'awal_komit'];
+const HDR_LOG_PROGRESS = ['waktu', 'program', 'id', 'nama', 'pengupdate', 'status', 'sub_status', 'komitmen', 'detail', 'catatan_sistem', 'awal_status', 'awal_sub', 'awal_komit', 'material'];
+
+const MATERIAL = { adss12: 'ADSS 12 (m)', adss24: 'ADSS 24 (m)', kabel48: 'Kabel 48 (m)', kabel96: 'Kabel 96 (m)', kabel288: 'Kabel 288 (m)', tiang7: 'Tiang 7m (btg)', hdpe: 'HDPE 40/33 (m)', kt12: 'KT 12 (m)' };
+function matText_(m){ return Object.keys(MATERIAL).filter(function(k){ return m && Number(m[k]); }).map(function(k){ return MATERIAL[k].replace(/ \(.*\)/, '') + ' ' + (m[k] > 0 ? '+' : '') + m[k] + (MATERIAL[k].match(/\((.*)\)/) || ['', ''])[1]; }).join(', '); }
+function matClean_(m){ const o = {}; Object.keys(MATERIAL).forEach(function(k){ const v = Number(m && m[k]); if(v && isFinite(v)) o[k] = v; }); return o; }
 
 const PROGRAMS = {
   TA:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 1041674095, id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'prepend', tulis: false },
@@ -82,14 +86,14 @@ function riwayat_(program, id){
   const sh = ambilLog_(); if(sh.getLastRow() < 2) return { ok: true, log: [] };
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, HDR_LOG_PROGRESS.length).getDisplayValues()
     .filter(function(r){ return r[1] === program && String(r[2]) === String(id); }).reverse().slice(0, 30)
-    .map(function(r){ return { waktu: r[0], pengupdate: r[4], status: r[5], sub: r[6], komit: r[7], detail: r[8] }; });
+    .map(function(r){ let mt = ''; try{ mt = matText_(JSON.parse(r[13] || '{}')); }catch(e){} return { waktu: r[0], pengupdate: r[4], status: r[5], sub: r[6], komit: r[7], detail: r[8], material: mt }; });
   return { ok: true, log: rows };
 }
 
 /** Update terakhir per LoP (status/sub/komitmen terbaru + nilai sheet saat itu), untuk overlay di dashboard. */
 function terbaru_(program){
-  const sh = ambilLog_(); if(sh.getLastRow() < 2) return { ok: true, items: {} };
-  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, HDR_LOG_PROGRESS.length).getValues(), out = {};
+  const sh = ambilLog_(); if(sh.getLastRow() < 2) return { ok: true, items: {}, akum: {} };
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, HDR_LOG_PROGRESS.length).getValues(), out = {}, akum = {};
   rows.forEach(function(r){
     r = r.map(function(x, i){ return i === 0 && x instanceof Date ? x.toISOString() : String(x == null ? '' : x); });
     if(r[1] !== program) return; const id = String(r[2]); const o = out[id] = out[id] || {};
@@ -97,21 +101,23 @@ function terbaru_(program){
     if(r[6]){ o.sub = r[6]; o.awalSub = r[11]; }
     if(r[7]){ o.komit = r[7]; o.awalKomit = r[12]; }
     o.waktu = r[0]; o.pengupdate = r[4]; if(r[8]) o.detail = r[8];
+    try{ const m = JSON.parse(r[13] || '{}'); const a = akum[id] = akum[id] || {}; Object.keys(m).forEach(function(k){ a[k] = (a[k] || 0) + Number(m[k] || 0); }); }catch(e){}
   });
-  return { ok: true, items: out };
+  return { ok: true, items: out, akum: akum };
 }
 
 function update_(p){
   const cfg = PROGRAMS[p.program]; if(!cfg) throw new Error('program tidak dikenal: ' + p.program);
   const id = String(p.id || '').trim(); if(!id) throw new Error('id kosong');
-  const detail = String(p.detail || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+  const material = matClean_(p.material), matTxt = matText_(material);
+  const detail = [matTxt, String(p.detail || '').replace(/\s+/g, ' ').trim()].filter(Boolean).join(' — ').slice(0, 2000);
   const status = String(p.status || '').trim(), sub = String(p.sub || '').trim(), komit = String(p.komit || '').trim();
-  if(!detail && !status && !sub && !komit) throw new Error('tidak ada yang diubah');
+  if(!detail && !status && !sub && !komit && !matTxt) throw new Error('tidak ada yang diubah');
 
   const lock = LockService.getScriptLock(); if(!lock.tryLock(20000)) throw new Error('server sibuk, coba lagi');
   try{
     if(!cfg.tulis){
-      ambilLog_().appendRow([new Date(), p.program, id, String(p.nama || ''), p.pengupdate || '', status, sub, komit, detail, 'hanya dicatat (sheet sumber berisi IMPORTRANGE)', String(p.awal_status || ''), String(p.awal_sub || ''), String(p.awal_komit || '')]);
+      ambilLog_().appendRow([new Date(), p.program, id, String(p.nama || ''), p.pengupdate || '', status, sub, komit, detail, 'hanya dicatat (sheet sumber berisi IMPORTRANGE)', String(p.awal_status || ''), String(p.awal_sub || ''), String(p.awal_komit || ''), JSON.stringify(material)]);
       return { ok: true, logOnly: true, catatan: [] };
     }
     const sh = sheetOf_(cfg), h = petaHeader_(sh, cfg);
@@ -148,7 +154,7 @@ function update_(p){
         cell.setValue(!lama ? entri : (cfg.mode === 'append' ? lama + ', ' + entri : entri + ', ' + lama));
       }
     }
-    ambilLog_().appendRow([new Date(), p.program, id, nama, p.pengupdate || '', status, sub, komit, detail, catatan.join('; '), String(p.awal_status || ''), String(p.awal_sub || ''), String(p.awal_komit || '')]);
+    ambilLog_().appendRow([new Date(), p.program, id, nama, p.pengupdate || '', status, sub, komit, detail, catatan.join('; '), String(p.awal_status || ''), String(p.awal_sub || ''), String(p.awal_komit || ''), JSON.stringify(material)]);
     return { ok: true, row: row, nama: nama, catatan: catatan };
   } finally { lock.releaseLock(); }
 }
