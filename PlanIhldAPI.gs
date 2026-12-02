@@ -50,10 +50,10 @@ function sheetRows_(xml, ss){
 }
 /* Hanya simpan: TIANG, KABEL (semua tipe), ODP. Selain itu dibuang supaya ringan. */
 function kategori_(des, ura){
-  const d = String(des), u = String(ura);
-  if(/^ODP/i.test(d) || /pemasangan\s+ODP/i.test(u)) return 'ODP';
-  if(/^PU-S\d/i.test(d) || (/tiang/i.test(u) && !/aksesoris|aksesori/i.test(u + ' ' + d))) return 'TIANG';
-  if(/kabel/i.test(u) && !/penyambungan|alat sambung|patch|aksesoris|aksesori|terminasi|pull/i.test(u)) return 'KABEL';
+  const d = String(des).trim();
+  if(/^ODP[\s-]/i.test(d)) return 'ODP';        // ODP Solid-PB-8 AS, ODP-SOLID-PL-8, dst
+  if(/^PU-S\d/i.test(d)) return 'TIANG';        // tiang besi (aksesoris PU-AS-* tidak ikut)
+  if(/^(AC|DC)-OF-/i.test(d)) return 'KABEL';    // kabel udara/duct semua tipe (baris M-/J- tidak ikut)
   return '';
 }
 /* hasil: {nama, items:[{des,uraian,satuan,vol,mat,jasa}], totalMat, totalJasa} */
