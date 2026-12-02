@@ -1,0 +1,42 @@
+/* ===== Polish eksekutif (v176) ===== */
+body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-feature-settings:'tnum' 1,'cv11' 1;-webkit-font-smoothing:antialiased;color:#0f1b2d;background:#f3f5f9}
+h1{font-size:28px!important;font-weight:800!important;letter-spacing:-.02em!important;color:#0b1f3a}
+.section{margin-top:26px}
+.section-title{font-size:15.5px!important;font-weight:700!important;letter-spacing:-.005em;color:#0b1f3a}
+.section-desc{font-size:12.5px;color:#64708a;line-height:1.5}
+.eyebrow,.sync-box,.kpi-label,.flow-chevron-label,.report-header-date{letter-spacing:.06em}
+.eyebrow{font-weight:600}
+.sync-box{font-size:12px;font-weight:500;color:#64708a}
+/* tombol */
+.refresh-btn,.download-btn{font-family:'Inter',sans-serif!important;font-weight:600!important;letter-spacing:.01em!important;text-transform:none!important;border-radius:8px!important;font-size:12.5px!important}
+.refresh-btn{background:#0b1f3a!important;color:#fff!important;border:0!important;padding:8px 14px!important}
+.refresh-btn:hover{background:#16406f!important}
+.download-btn{box-shadow:0 1px 2px rgba(11,31,58,.12)}
+/* KPI: bersih, tanpa gradasi */
+.kpi,.kpi[data-category]{background:#fff!important;border:1px solid #e0e6ef!important;border-top:3px solid #16406f!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(11,31,58,.05)!important}
+.kpi[data-category="drop"]{border-top-color:#c62828!important}.kpi[data-category="golive"]{border-top-color:#1b7f4d!important}.kpi[data-category="ogp"]{border-top-color:#b7791f!important}
+.kpi[data-category] .kpi-label::before{content:none!important}
+.kpi-label{font-size:11px!important;font-weight:600!important;color:#6b778c!important;text-transform:uppercase}
+.kpi-value{font-weight:800!important;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi-pct{font-size:12.5px!important;font-weight:600!important}
+.kpi.clickable:hover{transform:none!important;box-shadow:0 4px 14px rgba(11,31,58,.10)!important}
+/* alur status: tile rata, tidak patah baris */
+.flow-chevron-row{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px!important;margin-top:12px!important}
+.flow-chevron,.flow-chevron:first-child{clip-path:none!important;margin-left:0!important;max-width:none!important;min-width:0!important;flex:none!important;border-radius:10px;padding:11px 14px!important;box-shadow:0 1px 2px rgba(11,31,58,.12)}
+.flow-chevron:hover{transform:none!important;filter:brightness(1.08)}
+.flow-chevron-label{font-size:10.5px!important;font-weight:600!important;opacity:.92!important}
+.flow-chevron-value{font-weight:800!important;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+/* tabel */
+table{font-variant-numeric:tabular-nums}
+thead th{font-family:'Inter',sans-serif!important;font-weight:600!important;letter-spacing:.05em!important;font-size:11px!important}
+tbody tr:hover td{background:#f6f9fd}
+.state-msg{color:#64708a;font-family:'Inter',sans-serif}
+.state-msg .err{font-family:'Inter',sans-serif!important}
+/* kontrol */
+select,.period-select{font-family:'Inter',sans-serif}
+.period-select{border-radius:8px!important}
+/* banner atas lebih ramping */
+.eyebrow{opacity:.85}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#c9d2e0;border-radius:8px;border:2px solid #f3f5f9}::-webkit-scrollbar-thumb:hover{background:#aab6c9}
+@media print{.refresh-btn{display:none!important}}
+[data-ic]::before{content:none!important}
