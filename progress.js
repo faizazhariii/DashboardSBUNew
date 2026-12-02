@@ -99,7 +99,7 @@
       '<div class="pg-fl"><span>Umur update</span><select id="pgStale">'+[[0,'Semua LoP'],[3,'> 3 hari'],[7,'> 7 hari'],[14,'> 14 hari']].map(function(x){ return '<option value="'+x[0]+'"'+(S.stale==x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></div>' +
       '<div class="pg-fl pg-q"><span>Cari</span><input type="text" id="pgQ" placeholder="ID / nama / STO…" value="'+esc(S.q)+'"></div>' +
       '<label class="pg-chk"><input type="checkbox" id="pgAll"'+(S.showAll?' checked':'')+'> Semua status <em>(lihat saja)</em></label>' +
-      '<div class="pg-end"><span class="pg-cnt"><b>'+items.length+'</b> LoP</span><button type="button" class="pg-cfg" id="pgCfg">Pengaturan'+(ak?'':' ⚠')+'</button></div></div>' +
+      '<div class="pg-end"><span class="pg-cnt"><b>'+items.length+'</b> LoP</span>'+(ak?'':'<button type="button" class="pg-cfg" id="pgCfg">Hubungkan penyimpanan ⚠</button>')+'</div></div>' +
       '<div id="pgCfgBox" style="display:none;" class="pg-msg info"><b>Koneksi penyimpanan</b><br>URL Apps Script (/exec) dari ProgressAPI.gs:<input id="pgUrl" value="'+esc(ls(LS.url) || PROGRESS_API_URL)+'" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"> PIN (kalau diset):<input id="pgPin" type="password" value="'+esc(ls(LS.pin))+'" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"><button type="button" class="download-btn" id="pgCfgSave" style="margin-top:4px;">Simpan pengaturan</button></div>' +
       (all.length ? '' : '<div class="state-msg"><p>Data '+P.label+' belum termuat. '+(S.prog==='MAI'?'Memuat…':'Buka halaman '+P.label+' dulu, atau tunggu sebentar.')+'</p></div>') +
       '<div class="pg-grid"><div class="pg-list" id="pgList">' + (items.slice(0, 150).map(function(o){
@@ -142,7 +142,9 @@
     $('pgStale').onchange = function(){ S.stale = +this.value; render(); };
     $('pgAll').onchange = function(){ S.showAll = this.checked; render(); };
     $('pgQ').oninput = function(){ S.q = this.value; var p = this.selectionStart; render(); var n = $('pgQ'); n.focus(); try{ n.setSelectionRange(p,p); }catch(e){} };
-    $('pgCfg').onclick = function(){ var b = $('pgCfgBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+    var togCfg = function(){ var b = $('pgCfgBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+    if($('pgCfg')) $('pgCfg').onclick = togCfg;
+    var tt = host.querySelector('.section-title'); if(tt) tt.ondblclick = togCfg;   /* admin: klik 2x judul untuk buka pengaturan */
     $('pgCfgSave').onclick = function(){ ls(LS.url, $('pgUrl').value.trim()); ls(LS.pin, $('pgPin').value); setMsg('Pengaturan tersimpan.', 'ok'); render(); loadOver(); };
     host.querySelectorAll('.pg-item[data-id]').forEach(function(it){ it.onclick = function(){ S.sel = it.dataset.id; S.msg = ''; render(); loadHist(); var f = $('pgForm'); if(f && window.innerWidth < 900) f.scrollIntoView({behavior:'smooth'}); }; });
     if($('pgSave')){
