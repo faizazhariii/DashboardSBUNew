@@ -15,6 +15,15 @@
     {k:'kabel48', h:'Kabel 48', col:'panjang kabel 48', u:'m'}, {k:'kabel96', h:'Kabel 96', col:'panjang kabel 96', u:'m'}, {k:'kabel288', h:'Kabel 288', col:'panjang kabel 288', u:'m'},
     {k:'tiang7', h:'Tiang 7m', col:'tiang 7m', u:'btg'}, {k:'hdpe', h:'HDPE 40/33', col:'hdpe 40/33', u:'m'}, {k:'kt12', h:'KT 12', col:'panjang kt 12', u:'m'}
   ];
+  var MAT_FH = [
+    {k:'odpPL8', h:'ODP Solid PL-8', col:'ODP-SOLID-PL-8', u:'unit'}, {k:'odpPL16', h:'ODP Solid PL-16', col:'ODP-SOLID-PL-16', u:'unit'},
+    {k:'odpPB8', h:'ODP Solid PB-8 AS', col:'ODP Solid-PB-8 AS', u:'unit'}, {k:'odpPB16', h:'ODP Solid PB-16 AS', col:'ODP Solid-PB-16 AS', u:'unit'},
+    {k:'pu7140', h:'PU-S7.0-140', col:'PU-S7.0-140', u:'btg'}, {k:'pu9140', h:'PU-S9.0-140', col:'PU-S9.0-140', u:'btg'}, {k:'pu7400', h:'PU-S7.0-400NM', col:'PU-S7.0-400NM', u:'btg'},
+    {k:'adss12', h:'ADSS 12D', col:'AC-OF-SM-ADSS-12D', u:'m'}, {k:'adss24', h:'ADSS 24D', col:'AC-OF-SM-ADSS-24D', u:'m'},
+    {k:'adss48', h:'ADSS 48D', col:'AC-OF-SM-ADSS-48D', u:'m'}, {k:'adss96', h:'ADSS 96D', col:'AC-OF-SM-ADSS-96D', u:'m'}
+  ];
+  var MAT_TA = MAT;
+  function mats(){ return S.prog === 'FH' ? MAT_FH : MAT_TA; }
   var PLAN_GID = { TA:'1649562984' }, PLAN_SHEET = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
   var num = function(v){ var n = parseFloat(String(v||'').replace(/[^\d.,-]/g,'').replace(/\./g,'').replace(',','.')); return isNaN(n) ? 0 : n; };
   var fmt = function(n){ return n ? n.toLocaleString('id-ID') : '—'; };
@@ -71,7 +80,7 @@
 
   function render(){
     var host = document.getElementById('progHost'); if(!host) return;
-    var dr = null; if(S.sel && document.getElementById('pgDet')){ var gv = function(id){ var e = document.getElementById(id); return e ? e.value : ''; }; dr = { id:S.sel, prog:S.prog, det:gv('pgDet'), mat:MAT.map(function(m){ return gv('pgM_' + m.k); }) }; }
+    var dr = null; if(S.sel && document.getElementById('pgDet')){ var gv = function(id){ var e = document.getElementById(id); return e ? e.value : ''; }; dr = { id:S.sel, prog:S.prog, det:gv('pgDet'), mat:mats().map(function(m){ return gv('pgM_' + m.k); }) }; }
     var P = PR[S.prog], all = P.rows(), items = list();
     var brs = distinct(all.map(function(r){ return inRegion(P, r) ? P.get(r,'BRANCH FMC') : ''; }));
     var nIns = 0, nFin = 0; all.forEach(function(r){ if(!P.get(r,'ID-IHLD') || !inRegion(P, r)) return; var t = strip(P.get(r,'Status')).toUpperCase(); if(!eligible(P.get(r,'Status'))) return; if(t === 'INSTALASI' || /^\s*5\b/.test(P.get(r,'Status'))) nIns++; else nFin++; });
@@ -91,20 +100,21 @@
         return '<div class="pg-item'+(S.sel===o.id?' on':'')+'" data-id="'+esc(o.id)+'"><div class="pg-id">'+esc(o.id)+' · '+esc(o.br)+(o.sto?' · '+esc(o.sto):'')+'</div><div class="pg-nm">'+esc(o.nama)+'</div><div class="pg-sub"><span class="pg-pill st">'+esc(strip(o.st)||'—')+'</span>'+(o.ok ? agePill(o) : '<span class="pg-pill warn">tidak bisa diupdate</span>')+(o.ovr?'<span class="pg-pill st" title="Ada update dari dashboard">via dashboard</span>':'')+(o.komit?'<span>GL: '+esc(o.komit)+'</span>':'')+'</div></div>'; }).join('') || '<div class="pg-item" style="cursor:default;color:#5b6675;">Tidak ada LoP tahap Instalasi / Finish Instalasi yang cocok.</div>') + (items.length > 150 ? '<div class="pg-item" style="cursor:default;color:#5b6675;">… +'+(items.length-150)+' lagi, persempit dengan filter/cari.</div>' : '') + '</div>' +
       '<div class="pg-form" id="pgForm">' + formHtml(all, P) + '</div></div></div>';
     bind(host, P, all);
-    if(dr && dr.id === S.sel && dr.prog === S.prog && document.getElementById('pgDet')){ var sv = function(id, v){ var e = document.getElementById(id); if(e && v) e.value = v; }; sv('pgDet', dr.det); MAT.forEach(function(m, i){ sv('pgM_' + m.k, dr.mat[i]); }); }
+    if(dr && dr.id === S.sel && dr.prog === S.prog && document.getElementById('pgDet')){ var sv = function(id, v){ var e = document.getElementById(id); if(e && v) e.value = v; }; sv('pgDet', dr.det); mats().forEach(function(m, i){ sv('pgM_' + m.k, dr.mat[i]); }); }
   }
+  function planFh(r, P){ var o = {}, any = false; MAT_FH.forEach(function(m){ o[m.k] = num(P.get(r, m.col)); if(o[m.k]) any = true; }); return any ? o : null; }
   function planOf(id){ return (S.plan[S.prog] || {})[id] || null; }
   function formHtml(all, P){
     if(!S.sel) return '<p style="color:#5b6675;font-size:13px;margin:0;">← Pilih LoP dulu untuk mengisi update.</p>';
     var r = all.filter(function(x){ return P.get(x,'ID-IHLD') === S.sel; })[0]; if(!r) return '<p>LoP tidak ditemukan.</p>';
     var st = P.get(r,'Status'), ok = eligible(st), cur = P.get(r,'DETAIL STATUS'), hist = S.hist[S.prog + '|' + S.sel];
-    var plan = planOf(S.sel), ak = (S.akum[S.prog] || {})[S.sel] || {};
+    var plan = S.prog === 'FH' ? planFh(r, P) : planOf(S.sel), ak = (S.akum[S.prog] || {})[S.sel] || {};
     var head = '<div class="pg-id">'+esc(S.sel)+' · '+esc(P.get(r,'BRANCH FMC'))+' · '+esc(P.get(r,'STO'))+'</div><div class="pg-nm" style="font-size:15px;">'+esc(P.get(r,'NAMA LOP'))+'</div>' +
       '<div class="pg-ro"><span>Status</span><b>'+esc(st||'—')+'</b><span>Sub Status</span><b>'+esc(P.get(r,'SUB STATUS KONS')||'—')+'</b><span>Komitmen GL</span><b>'+esc(P.get(r,'KOMITMEN GOLIVE')||'—')+'</b>'+(P.get(r,'Mitra')?'<span>Mitra</span><b>'+esc(P.get(r,'Mitra'))+'</b>':'')+(P.get(r,'PORT PLAN')?'<span>Port plan</span><b>'+esc(P.get(r,'PORT PLAN'))+'</b>':'')+'</div>' +
       '<div class="pg-cur" title="'+esc(cur)+'">'+esc(cur.slice(0,380) || '(belum ada detail status)')+'</div>';
     if(!ok) return head + '<div class="pg-lock">Update hanya bisa diisi untuk LoP tahap <b>Instalasi</b> atau <b>Finish Instalasi</b>. Status LoP ini: '+esc(strip(st)||'—')+'.</div>';
-    var planNote = S.planState[S.prog] === 'loading' ? 'memuat plan…' : (S.prog === 'TA' ? (plan ? '' : 'plan material tidak ditemukan untuk LoP ini') : 'plan material belum tersedia untuk ' + PR[S.prog].label);
-    var rows = MAT.map(function(m){
+    var planNote = S.planState[S.prog] === 'loading' ? 'memuat plan…' : (S.prog === 'TA' || S.prog === 'FH' ? (plan ? '' : 'plan material tidak ditemukan untuk LoP ini') : 'plan material belum tersedia untuk ' + PR[S.prog].label);
+    var rows = mats().map(function(m){
       var pl = plan ? num(plan[m.k]) : 0, tot = num(ak[m.k]), pct = pl ? Math.min(100, Math.round(tot / pl * 100)) : null;
       if(plan && !pl && !tot) return '';   // material yang tidak ada di plan disembunyikan
       return '<tr><td>'+m.h+' <span style="color:#8a94a3">('+m.u+')</span>'+(pct !== null ? '<div class="pg-bar"><i style="width:'+pct+'%"></i></div>' : '')+'</td><td>'+fmt(pl)+'</td><td>'+fmt(tot)+(pct !== null ? ' <span style="color:#5b6675">('+pct+'%)</span>' : '')+'</td><td><input type="number" step="any" id="pgM_'+m.k+'" placeholder="0"></td></tr>'; }).join('');
@@ -118,7 +128,7 @@
       '<div class="pg-hist"><b style="font-size:12px;">Riwayat update</b>' + (hist ? (hist.length ? hist.map(function(h){ return '<div class="pg-h"><b>'+esc(h.waktu)+'</b> · '+esc(h.pengupdate||'—')+(h.material?'<br><span style="color:#1f7a45">'+esc(h.material)+'</span>':'')+(h.detail?'<br>'+esc(h.detail):'')+'</div>'; }).join('') : '<div class="pg-h" style="color:#5b6675;">Belum ada riwayat.</div>') : '<div class="pg-h" style="color:#5b6675;">'+(api()?'Memuat…':'Hubungkan penyimpanan dulu (Pengaturan).')+'</div>') + '</div>';
   }
   function setMsg(t, c){ S.msg = t; S.msgCls = c || 'info'; }
-  function matText(mat){ return MAT.filter(function(m){ return mat && mat[m.k]; }).map(function(m){ return m.h + ' ' + (mat[m.k] > 0 ? '+' : '') + mat[m.k] + ' ' + m.u; }).join(', '); }
+  function matText(mat){ return mats().filter(function(m){ return mat && mat[m.k]; }).map(function(m){ return m.h + ' ' + (mat[m.k] > 0 ? '+' : '') + mat[m.k] + ' ' + m.u; }).join(', '); }
   function bind(host, P, all){
     var $ = function(id){ return document.getElementById(id); };
     host.querySelectorAll('.pg-prog').forEach(function(b){ b.onclick = function(){ S.prog = b.dataset.p; S.sel = null; S.branch = ''; S.msg = ''; if(PR[S.prog].open) PR[S.prog].open(); loadOver(); loadPlan(); render(); if(PR[S.prog].open) setTimeout(render, 2500); }; });
@@ -137,7 +147,7 @@
   function payload(){
     var g = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
     var P = PR[S.prog], r = P.rows().filter(function(x){ return P.get(x,'ID-IHLD') === S.sel; })[0] || {};
-    var mat = {}; MAT.forEach(function(m){ var v = parseFloat(g('pgM_' + m.k)); if(!isNaN(v) && v !== 0) mat[m.k] = v; });
+    var mat = {}; mats().forEach(function(m){ var v = parseFloat(g('pgM_' + m.k)); if(!isNaN(v) && v !== 0) mat[m.k] = v; });
     return { program:S.prog, id:S.sel, detail:g('pgDet'), pengupdate:g('pgWho'), material:mat, nama:P.get(r,'NAMA LOP') };
   }
   function call(body){
@@ -160,7 +170,7 @@
           var d = Papa.parse(await res.text(), {header:false, skipEmptyLines:true}).data;
           var hi = d.findIndex(function(r){ return r.some(function(c){ return String(c).trim().toUpperCase() === 'ID-IHLD'; }); }); if(hi < 0) throw new Error('header');
           var map = {}; d[hi].forEach(function(h, j){ var k = String(h).trim().toLowerCase(); if(!(k in map)) map[k] = j; });
-          var out = {}; d.slice(hi + 1).forEach(function(r){ var id = String(r[map['id-ihld']] || '').trim(); if(!id) return; var o = {}; MAT.forEach(function(m){ var c = map[m.col]; o[m.k] = c === undefined ? 0 : num(r[c]); }); out[id] = o; });
+          var out = {}; d.slice(hi + 1).forEach(function(r){ var id = String(r[map['id-ihld']] || '').trim(); if(!id) return; var o = {}; MAT_TA.forEach(function(m){ var c = map[m.col]; o[m.k] = c === undefined ? 0 : num(r[c]); }); out[id] = o; });
           S.plan[pr] = out; S.planState[pr] = 'ok'; if(S.prog === pr) render(); return;
         }catch(e){}
       }
@@ -184,7 +194,7 @@
       (S.over[p.program] = S.over[p.program] || {})[p.id] = { waktu:new Date().toISOString() };
       delete S.hist[p.program + '|' + p.id];
       setMsg('✔ Update tersimpan (' + (j.logOnly ? 'tercatat di LOG_PROGRESS' : 'ditulis ke sheet') + ').', 'ok'); render(); loadHist();
-      ['pgDet'].concat(MAT.map(function(m){ return 'pgM_' + m.k; })).forEach(function(id){ var e = document.getElementById(id); if(e) e.value = ''; });
+      ['pgDet'].concat(mats().map(function(m){ return 'pgM_' + m.k; })).forEach(function(id){ var e = document.getElementById(id); if(e) e.value = ''; });
     }).catch(function(e){ S.busy = false; setMsg('Gagal menyimpan: ' + e.message + '. Isianmu masih ada, bisa disalin dulu.', 'err'); render(); });
   }
   window.progOpen = function(){ render(); loadOver(); loadPlan(); };

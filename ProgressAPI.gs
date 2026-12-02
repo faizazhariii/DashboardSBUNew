@@ -22,7 +22,9 @@ const LOG_SS_ID = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
 const TAB_LOG_PROGRESS = 'LOG_PROGRESS';
 const HDR_LOG_PROGRESS = ['waktu', 'program', 'id', 'nama', 'pengupdate', 'status', 'sub_status', 'komitmen', 'detail', 'catatan_sistem', 'awal_status', 'awal_sub', 'awal_komit', 'material'];
 
-const MATERIAL = { adss12: 'ADSS 12 (m)', adss24: 'ADSS 24 (m)', kabel48: 'Kabel 48 (m)', kabel96: 'Kabel 96 (m)', kabel288: 'Kabel 288 (m)', tiang7: 'Tiang 7m (btg)', hdpe: 'HDPE 40/33 (m)', kt12: 'KT 12 (m)' };
+const MATERIAL = { adss12: 'ADSS 12 (m)', adss24: 'ADSS 24 (m)', kabel48: 'Kabel 48 (m)', kabel96: 'Kabel 96 (m)', kabel288: 'Kabel 288 (m)', tiang7: 'Tiang 7m (btg)', hdpe: 'HDPE 40/33 (m)', kt12: 'KT 12 (m)',
+  odpPL8: 'ODP Solid PL-8 (unit)', odpPL16: 'ODP Solid PL-16 (unit)', odpPB8: 'ODP Solid PB-8 AS (unit)', odpPB16: 'ODP Solid PB-16 AS (unit)',
+  pu7140: 'PU-S7.0-140 (btg)', pu9140: 'PU-S9.0-140 (btg)', pu7400: 'PU-S7.0-400NM (btg)', adss48: 'ADSS 48D (m)', adss96: 'ADSS 96D (m)' };
 function matText_(m){ return Object.keys(MATERIAL).filter(function(k){ return m && Number(m[k]); }).map(function(k){ return MATERIAL[k].replace(/ \(.*\)/, '') + ' ' + (m[k] > 0 ? '+' : '') + m[k] + (MATERIAL[k].match(/\((.*)\)/) || ['', ''])[1]; }).join(', '); }
 function matClean_(m){ const o = {}; Object.keys(MATERIAL).forEach(function(k){ const v = Number(m && m[k]); if(v && isFinite(v)) o[k] = v; }); return o; }
 
