@@ -17,7 +17,7 @@ const ID_SOURCES = [
 /* Kosongkan = tab hasil ditulis di spreadsheet utama. Kalau sering timeout, buat spreadsheet kosong baru dan isi ID-nya di sini. */
 const OUT_SS = '';
 const TAB_PLAN = 'PLAN_IHLD', TAB_FILES = 'IHLD_FILES', KML_FOLDER = 'KML_IHLD';
-const H_PLAN = ['ID-IHLD', 'DESIGNATOR', 'URAIAN', 'SATUAN', 'VOLUME', 'TOTAL MATERIAL (Rp)', 'TOTAL JASA (Rp)'];
+const H_PLAN = ['ID-IHLD', 'KATEGORI', 'DESIGNATOR', 'URAIAN', 'SATUAN', 'VOLUME', 'TOTAL MATERIAL (Rp)', 'TOTAL JASA (Rp)'];
 const H_FILES = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'BARIS BOQ', 'TOTAL BOQ (Rp)', 'KML', 'KML FILE ID', 'KML LINK'];
 
 function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -48,6 +48,14 @@ function sheetRows_(xml, ss){
   }
   return rows;
 }
+/* Hanya simpan: TIANG, KABEL (semua tipe), ODP. Selain itu dibuang supaya ringan. */
+function kategori_(des, ura){
+  const d = String(des), u = String(ura);
+  if(/^ODP/i.test(d) || /pemasangan\s+ODP/i.test(u)) return 'ODP';
+  if(/^PU-S\d/i.test(d) || (/tiang/i.test(u) && !/aksesoris|aksesori/i.test(u + ' ' + d))) return 'TIANG';
+  if(/kabel/i.test(u) && !/penyambungan|alat sambung|patch|aksesoris|aksesori|terminasi|pull/i.test(u)) return 'KABEL';
+  return '';
+}
 /* hasil: {nama, items:[{des,uraian,satuan,vol,mat,jasa}], totalMat, totalJasa} */
 function parseBoq_(ssXml, sheetXml){
   const rows = sheetRows_(sheetXml, sharedStrings_(ssXml)), keys = Object.keys(rows).map(Number).sort(function(a, b){ return a - b; });
@@ -60,7 +68,8 @@ function parseBoq_(ssXml, sheetXml){
     if(r <= hdr + 1) return; const row = rows[r], des = row[2], vol = row[volCol];
     if(typeof des !== 'string' || typeof vol !== 'number' || !(vol > 0)) return;
     const mat = Number(row[volCol + 1]) || 0, jasa = Number(row[volCol + 2]) || 0; tm += mat; tj += jasa;
-    items.push({ des: des.trim(), uraian: String(row[3] || '').trim(), satuan: String(row[4] || '').trim(), vol: vol, mat: mat, jasa: jasa });
+    const ura = String(row[3] || '').trim(), kat = kategori_(des, ura); if(!kat) return;
+    items.push({ kat: kat, des: des.trim(), uraian: ura, satuan: String(row[4] || '').trim(), vol: vol, mat: mat, jasa: jasa });
   });
   return { nama: nama, items: items, totalMat: tm, totalJasa: tj };
 }
@@ -80,6 +89,7 @@ function open_(id){
 function tab_(name, header){
   const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(name);
   if(!sh){ sh = ss.insertSheet(name); sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  else if(String(sh.getRange(1, 1).getValue()) === header[0] && sh.getLastRow() <= 1 && sh.getRange(1, 1, 1, header.length).getValues()[0].join('|') !== header.join('|')) sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold');
   return sh;
 }
 function kmlFolder_(){ const it = DriveApp.getFoldersByName(KML_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(KML_FOLDER); }
@@ -123,7 +133,7 @@ function doPost(e){
     const addPlan = [], addFiles = [];
     items.forEach(function(it){
       const id = String(it.id); let boqStat = 'KOSONG', nBaris = 0, tot = 0, nama = '', kmlStat = 'KOSONG', fid = '', url = '';
-      try{ if(it.boq){ const r = parseBoqBase64_(it.boq); nama = r.nama; r.items.forEach(function(x){ addPlan.push([id, x.des, x.uraian, x.satuan, x.vol, x.mat, x.jasa]); }); nBaris = r.items.length; tot = r.totalMat + r.totalJasa; boqStat = 'OK'; } }catch(err){ boqStat = 'GAGAL: ' + err.message; }
+      try{ if(it.boq){ const r = parseBoqBase64_(it.boq); nama = r.nama; r.items.forEach(function(x){ addPlan.push([id, x.kat, x.des, x.uraian, x.satuan, x.vol, x.mat, x.jasa]); }); nBaris = r.items.length; tot = r.totalMat + r.totalJasa; boqStat = 'OK'; } }catch(err){ boqStat = 'GAGAL: ' + err.message; }
       try{ if(it.kml){ const k = saveKml_(id, it.kml); fid = k.fileId; url = k.url; kmlStat = 'OK'; } }catch(err){ kmlStat = 'GAGAL: ' + err.message; }
       addFiles.push([id, nama, now, boqStat, nBaris, tot, kmlStat, fid, url]); res.push({ id: id, boq: boqStat, kml: kmlStat, baris: nBaris });
     });
