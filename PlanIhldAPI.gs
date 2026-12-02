@@ -14,6 +14,8 @@ const ID_SOURCES = [
   [MAIN_SS, 745436831],                                    // PT3 UNDER FH
   ['1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k', 0]      // MAI
 ];
+/* Kosongkan = tab hasil ditulis di spreadsheet utama. Kalau sering timeout, buat spreadsheet kosong baru dan isi ID-nya di sini. */
+const OUT_SS = '';
 const TAB_PLAN = 'PLAN_IHLD', TAB_FILES = 'IHLD_FILES', KML_FOLDER = 'KML_IHLD';
 const H_PLAN = ['ID-IHLD', 'DESIGNATOR', 'URAIAN', 'SATUAN', 'VOLUME', 'TOTAL MATERIAL (Rp)', 'TOTAL JASA (Rp)'];
 const H_FILES = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'BARIS BOQ', 'TOTAL BOQ (Rp)', 'KML', 'KML FILE ID', 'KML LINK'];
@@ -71,8 +73,12 @@ function parseBoqBase64_(b64){
 }
 
 /* ---------- sheet & drive ---------- */
+function open_(id){
+  let err; for(let i = 0; i < 5; i++){ try{ return SpreadsheetApp.openById(id); }catch(e){ err = e; Utilities.sleep(2000 * (i + 1)); } }
+  throw err;
+}
 function tab_(name, header){
-  const ss = SpreadsheetApp.openById(MAIN_SS); let sh = ss.getSheetByName(name);
+  const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(name);
   if(!sh){ sh = ss.insertSheet(name); sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold'); sh.setFrozenRows(1); }
   return sh;
 }
@@ -85,7 +91,7 @@ function saveKml_(id, b64){
 function readIds_(){
   const out = {}; ID_SOURCES.forEach(function(s){
     try{
-      const ss = SpreadsheetApp.openById(s[0]), sh = ss.getSheets().filter(function(x){ return x.getSheetId() === s[1]; })[0]; if(!sh) return;
+      const ss = open_(s[0]), sh = ss.getSheets().filter(function(x){ return x.getSheetId() === s[1]; })[0]; if(!sh) return;
       const v = sh.getDataRange().getValues(); let hr = -1, col = -1;
       for(let i = 0; i < Math.min(v.length, 15) && hr < 0; i++) for(let j = 0; j < v[i].length; j++) if(String(v[i][j]).trim().toUpperCase() === 'ID-IHLD'){ hr = i; col = j; break; }
       if(hr < 0) return; for(let i = hr + 1; i < v.length; i++){ const id = String(v[i][col]).trim(); if(/^\d{6,}$/.test(id)) out[id] = 1; }
