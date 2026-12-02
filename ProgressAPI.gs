@@ -33,6 +33,8 @@ function matClean_(m){ const o = {}; Object.keys(m || {}).forEach(function(k){ i
 const PROGRAMS = {
   TA:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 1041674095, id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'prepend', tulis: false },
   FH:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 745436831,  id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'append', tulis: false },
+  HEM: { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 1903950826, id: 'IHLD', nama: 'NAMA LOP', status: 'Progress Lapangan', sub: 'Sub Status', detail: 'Detail Progres', komit: 'Komitmen Golive', mode: 'prepend', tulis: true },
+  OLO: { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 595945143,  id: 'IHLD', nama: 'NAMA PROYEK', status: 'Progress Lapangan', sub: 'Sub Status', detail: 'Detail Progres', komit: 'Komitmen Golive', mode: 'prepend', tulis: true },
   MAI: { ss: '1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k', gid: 0,           id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'prepend', tulis: true }
 };
 

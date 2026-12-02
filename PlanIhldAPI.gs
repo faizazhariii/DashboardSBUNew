@@ -12,7 +12,9 @@ const MAIN_SS = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
 const ID_SOURCES = [
   [MAIN_SS, 1041674095],                                   // PT3 UNDER TA
   [MAIN_SS, 745436831],                                    // PT3 UNDER FH
-  ['1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k', 0]      // MAI
+  ['1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k', 0],     // MAI
+  [MAIN_SS, 1903950826],                                   // HEM (kolom IHLD)
+  [MAIN_SS, 595945143]                                     // OLO (kolom IHLD)
 ];
 /* Kosongkan = tab hasil ditulis di spreadsheet utama. Kalau sering timeout, buat spreadsheet kosong baru dan isi ID-nya di sini. */
 const OUT_SS = '';
@@ -99,7 +101,7 @@ function readIds_(){
     try{
       const ss = open_(s[0]), sh = ss.getSheets().filter(function(x){ return x.getSheetId() === s[1]; })[0]; if(!sh) return;
       const v = sh.getDataRange().getValues(); let hr = -1, col = -1;
-      for(let i = 0; i < Math.min(v.length, 15) && hr < 0; i++) for(let j = 0; j < v[i].length; j++) if(String(v[i][j]).trim().toUpperCase() === 'ID-IHLD'){ hr = i; col = j; break; }
+      for(let i = 0; i < Math.min(v.length, 15) && hr < 0; i++) for(let j = 0; j < v[i].length; j++) if(/^(ID-)?IHLD$/.test(String(v[i][j]).trim().toUpperCase())){ hr = i; col = j; break; }
       if(hr < 0) return; for(let i = hr + 1; i < v.length; i++){ const id = String(v[i][col]).trim(); if(/^\d{6,}$/.test(id)) out[id] = 1; }
     }catch(e){}
   });

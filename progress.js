@@ -1,13 +1,18 @@
-/* Halaman "Update Progress": input update LoP (PT3 TA / FH / MAI) langsung dari dashboard.
+/* Halaman "Update Progress": input update LoP (PT3 TA / FH / MAI, HEM, OLO) langsung dari dashboard.
    Tulis ke sheet lewat Apps Script (ProgressAPI.gs). Form yang sama nanti dipakai di Mini Web. */
 (function(){
   'use strict';
   var PROGRESS_API_URL = '';   // tempel URL /exec dari ProgressAPI.gs (atau isi lewat panel Pengaturan di halaman)
   var LS = { url:'progApiUrl', pin:'progPin', who:'progWho' };
   var ls = function(k, v){ try{ if(v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); }catch(e){ return ''; } };
+  /* nama kolom kanonik (gaya PT3) -> nama kolom di sheet HEM / OLO */
+  var MAP_HEM = { 'ID-IHLD':'IHLD', 'NAMA LOP':'NAMA LOP', 'Status':'Progress Lapangan', 'SUB STATUS KONS':'Sub Status', 'DETAIL STATUS':'Detail Progres', 'KOMITMEN GOLIVE':'Komitmen Golive', 'BRANCH FMC':'DISTRICT', 'STO':'STO', 'Mitra':'Mitra' };
+  var MAP_OLO = { 'ID-IHLD':'IHLD', 'NAMA LOP':'NAMA PROYEK', 'Status':'Progress Lapangan', 'SUB STATUS KONS':'Sub Status', 'DETAIL STATUS':'Detail Progres', 'KOMITMEN GOLIVE':'Komitmen Golive', 'BRANCH FMC':'DISTRICT', 'STO':'STO', 'Mitra':'Mitra' };
   var PR = {
     TA:  { label:'PT3 TA', rows:function(){ return typeof pt3Rows !== 'undefined' ? pt3Rows : []; }, get:function(r,n){ return pt3Get(r,n); }, open:null, dash:'pt3Dashboard' },
     FH:  { label:'PT3 FH', rows:function(){ return typeof pt3fhRows !== 'undefined' ? pt3fhRows : []; }, get:function(r,n){ return pt3fhGet(r,n); }, open:null },
+    HEM: { label:'HEM', rows:function(){ return typeof hemRows !== 'undefined' ? hemRows : []; }, get:function(r,n){ var m = MAP_HEM[n]; return m ? hemGet(r, m) : ''; }, open:null },
+    OLO: { label:'OLO', rows:function(){ return typeof oloRows !== 'undefined' ? oloRows : []; }, get:function(r,n){ var m = MAP_OLO[n]; return m ? oloGet(r, m) : ''; }, open:null },
     MAI: { label:'MAI',    rows:function(){ return typeof pt3maiRows !== 'undefined' ? pt3maiRows : []; }, get:function(r,n){ return pt3maiGet(r,n); }, open:function(){ if(window.pt3maiOpen) window.pt3maiOpen(); } }
   };
   var MAT = [
