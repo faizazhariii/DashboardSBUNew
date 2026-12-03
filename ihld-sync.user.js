@@ -63,14 +63,14 @@
     try {
       say('Mengambil daftar LoP…', true);
       const r = await gm({ method: 'GET', url: api('?action=ids') }); let j; try { j = JSON.parse(r.responseText); } catch (e) { throw new Error('Apps Script tidak merespons (cek URL / deploy "Anyone").'); }
-      if (!j.ok) throw new Error(j.err || 'ditolak');
+      if (!j.ok) throw new Error(j.err || j.error || 'ditolak (cek PIN / deploy versi terbaru)');
       const done = new Set(j.done || []), ids = j.ids.filter((i) => !done.has(i));
       if (!ids.length) { say('Semua ' + j.ids.length + ' LoP sudah terbaru.'); GM_setValue(K.last, new Date().toDateString()); return; }
       let n = 0, ok = 0, kosong = 0, htmlHit = 0, stop = false; const q = ids.slice(), batch = [];
       const flush = async () => {
         if (!batch.length) return; const items = batch.splice(0);
         const rr = await gm({ method: 'POST', url: GM_getValue(K.url, ''), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, data: JSON.stringify({ action: 'put', pin: GM_getValue(K.pin, ''), items }) });
-        const d = JSON.parse(rr.responseText); if (!d.ok) { stop = true; throw new Error(d.err || 'gagal kirim'); }
+        const d = JSON.parse(rr.responseText); if (!d.ok) { stop = true; throw new Error(d.err || d.error || 'gagal kirim'); }
         d.hasil.forEach((h) => (h.boq === 'OK' ? ok++ : kosong++));
       };
       const worker = async () => {
