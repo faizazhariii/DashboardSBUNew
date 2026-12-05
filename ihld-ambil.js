@@ -2,7 +2,7 @@
    Mengambil BoQ + KML tiap LoP lewat sesi login-mu, lalu mengirim ke Apps Script PlanIhldAPI milikmu.
    Tidak menyimpan/mengirim password atau cookie. Boleh dihentikan kapan saja: tutup/refresh tab. */
 (async () => {
-  const API   = 'GANTI_DENGAN_URL_EXEC_PLANIHLDAPI';   // https://script.google.com/macros/s/.../exec
+  const API   = 'https://script.google.com/macros/s/AKfycbw8CmWUlvM1HdsEljCRis8njcdU3WLnXuSetc_OnRTrsQaemCMOrHDLxHWMQybjSVUpTg/exec';   // https://script.google.com/macros/s/.../exec
   const PIN   = '';                                      // isi kalau kamu set Script property PIN
   const FORCE = false;                                   // true = ambil ulang LoP yang sudah pernah masuk
   const LIMIT = 0;                                       // 0 = semua; isi mis. 5 untuk uji coba
@@ -27,7 +27,7 @@
 
   say('Mengambil daftar LoP…');
   const j = await (await fetch(API + '?action=ids&pin=' + encodeURIComponent(PIN))).json();
-  if (!j.ok) { say('Gagal: ' + j.err); return; }
+  if (!j.ok) { say('Gagal: ' + (j.err || j.error || JSON.stringify(j).slice(0,200))); return; }
   const done = new Set(j.done || []); let ids = j.ids.filter(i => FORCE || !done.has(i)); if (LIMIT) ids = ids.slice(0, LIMIT);
   say(ids.length + ' LoP akan diambil (' + done.size + ' sudah ada).');
   let n = 0, ok = 0, kosong = 0, stop = false;

@@ -6,8 +6,8 @@
   var LS = { url:'progApiUrl', pin:'progPin', who:'progWho' };
   var ls = function(k, v){ try{ if(v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); }catch(e){ return ''; } };
   /* nama kolom kanonik (gaya PT3) -> nama kolom di sheet HEM / OLO */
-  var MAP_HEM = { 'ID-IHLD':'IHLD', 'NAMA LOP':'NAMA LOP', 'Status':'Progress Lapangan', 'SUB STATUS KONS':'Sub Status', 'DETAIL STATUS':'Detail Progres', 'KOMITMEN GOLIVE':'Komitmen Golive', 'BRANCH FMC':'DISTRICT', 'STO':'STO', 'Mitra':'Mitra' };
-  var MAP_OLO = { 'ID-IHLD':'IHLD', 'NAMA LOP':'NAMA PROYEK', 'Status':'Progress Lapangan', 'SUB STATUS KONS':'Sub Status', 'DETAIL STATUS':'Detail Progres', 'KOMITMEN GOLIVE':'Komitmen Golive', 'BRANCH FMC':'DISTRICT', 'STO':'STO', 'Mitra':'Mitra' };
+  var MAP_HEM = { 'ID-IHLD':'IHLD', 'NAMA LOP':'NAMA LOP', 'Status':'Progress Lapangan', 'SUB STATUS KONS':'Sub Status', 'DETAIL STATUS':'Detail Progres', 'KOMITMEN GOLIVE':'Komitmen Golive', 'BRANCH FMC':'DISTRICT', 'AREA':'WITEL', 'STO':'STO', 'Mitra':'Mitra' };
+  var MAP_OLO = { 'ID-IHLD':'IHLD', 'NAMA LOP':'NAMA PROYEK', 'Status':'Progress Lapangan', 'SUB STATUS KONS':'Sub Status', 'DETAIL STATUS':'Detail Progres', 'KOMITMEN GOLIVE':'Komitmen Golive', 'BRANCH FMC':'DISTRICT', 'AREA':'WITEL', 'STO':'STO', 'Mitra':'Mitra' };
   var PR = {
     TA:  { label:'PT3 TA', rows:function(){ return typeof pt3Rows !== 'undefined' ? pt3Rows : []; }, get:function(r,n){ return pt3Get(r,n); }, open:null, dash:'pt3Dashboard' },
     FH:  { label:'PT3 FH', rows:function(){ return typeof pt3fhRows !== 'undefined' ? pt3fhRows : []; }, get:function(r,n){ return pt3fhGet(r,n); }, open:null },
@@ -120,7 +120,7 @@
     if(!document.getElementById('pgCss')) document.head.insertAdjacentHTML('beforeend', CSS);
     host.innerHTML =
       '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Update Progress LoP</p><p class="section-desc" style="margin:0 0 6px;">Status mengikuti sheet sumber (hanya tampil). Update bisa diisi untuk LoP tahap <b>Instalasi</b> ('+nIns+') dan <b>Finish Instalasi</b> ('+nFin+').</p>' + ihldNote(all, P) +
-      '<div class="pg-bar2"><div class="pg-seg">' + Object.keys(PR).filter(function(k){ return !PR[k].hidden; }).map(function(k){ return '<button type="button" class="pg-prog'+(S.prog===k?' on':'')+'" data-p="'+k+'">'+PR[k].label+'</button>'; }).join('') + '</div>' +
+      '<div class="pg-bar2"><div class="pg-fl"><span>Tematik</span><select id="pgProg">' + Object.keys(PR).filter(function(k){ return !PR[k].hidden; }).map(function(k){ return '<option value="'+k+'"'+(S.prog===k?' selected':'')+'>'+PR[k].label+'</option>'; }).join('') + '</select></div>' +
       (wts.length ? '<div class="pg-fl"><span>Witel</span><select id="pgWt"><option value="">Semua</option>'+wts.map(function(b){ return '<option'+(b===S.witel?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' : '') +
       '<div class="pg-fl"><span>Branch</span><select id="pgBr"><option value="">Semua</option>'+brs.map(function(b){ return '<option'+(b===S.branch?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' +
       '<div class="pg-fl"><span>Umur update</span><select id="pgStale">'+[[0,'Semua LoP'],[3,'> 3 hari'],[7,'> 7 hari'],[14,'> 14 hari']].map(function(x){ return '<option value="'+x[0]+'"'+(S.stale==x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></div>' +
@@ -166,7 +166,7 @@
   function matText(mat){ var lab = {}; MAT_TA.concat(MAT_FH).forEach(function(m){ lab[m.k] = m; }); return Object.keys(mat || {}).filter(function(k){ return mat[k]; }).map(function(k){ var m = lab[k]; return (m ? m.h : k) + ' ' + (mat[k] > 0 ? '+' : '') + mat[k] + ' ' + (m ? m.u : unitOf(k)); }).join(', '); }
   function bind(host, P, all){
     var $ = function(id){ return document.getElementById(id); };
-    host.querySelectorAll('.pg-prog').forEach(function(b){ b.onclick = function(){ S.prog = b.dataset.p; S.sel = null; S.witel = ''; S.branch = ''; S.msg = ''; if(PR[S.prog].open) PR[S.prog].open(); loadOver(); loadPlan(); render(); if(PR[S.prog].open) setTimeout(render, 2500); }; });
+    if($('pgProg')) $('pgProg').onchange = function(){ S.prog = this.value; S.sel = null; S.witel = ''; S.branch = ''; S.msg = ''; if(PR[S.prog].open) PR[S.prog].open(); loadOver(); loadPlan(); render(); if(PR[S.prog].open) setTimeout(render, 2500); };
     $('pgBr').onchange = function(){ S.branch = this.value; render(); };
     if($('pgWt')) $('pgWt').onchange = function(){ S.witel = this.value; S.branch = ''; render(); };
     $('pgStale').onchange = function(){ S.stale = +this.value; render(); };
