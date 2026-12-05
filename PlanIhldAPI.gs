@@ -20,7 +20,7 @@ const ID_SOURCES = [
 const OUT_SS = '';
 /* BoQ lebih tua dari ini (hari) diambil ulang otomatis oleh sinkron berikutnya (menangkap revisi desain). */
 const REFRESH_DAYS = 14;
-const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD';
+const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD', TAB_MANUAL = 'PLAN_MANUAL';
 /* Satu LoP = satu baris. Kolom tetap di kiri, lalu satu kolom per designator (volume): ODP, TIANG, KABEL. */
 const FIXED = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'TOTAL BOQ (Rp)', 'TOTAL TIANG (unit)', 'TOTAL KABEL (m)', 'TOTAL ODP (unit)', 'KML', 'KML LINK'];
 
@@ -149,14 +149,39 @@ function writeTable_(sh, rows){
 }
 /* terapkan hasil unduhan: items [{id, nama, totalBoq, des, boqOk, kmlOk, kmlLink}] ke daftar baris */
 function applyUpdates_(rows, ups, now){
-  const byId = {}; rows.forEach(function(r){ byId[r.id] = r; });
+  const byId = {}, man = manualIds_(); rows.forEach(function(r){ byId[r.id] = r; });
   ups.forEach(function(u){
+    if(man[u.id] && byId[u.id]){ const m = byId[u.id]; if(u.kmlStat === 'OK'){ m.kml = 'OK'; m.kmlLink = u.kmlLink; } return; }   /* plan diedit manual: jangan ditimpa BoQ iHLD */
     const r = byId[u.id] || (byId[u.id] = { id: u.id, nama: '', diambil: '', boq: '', totalBoq: '', kml: '', kmlLink: '', des: {} });
     r.diambil = now;
     if(u.boqStat === 'OK'){ r.boq = 'OK'; r.nama = u.nama || r.nama; r.totalBoq = u.totalBoq; r.des = u.des; } else if(!r.boq || r.boq !== 'OK') r.boq = u.boqStat;
     if(u.kmlStat === 'OK'){ r.kml = 'OK'; r.kmlLink = u.kmlLink; } else if(r.kml !== 'OK') r.kml = u.kmlStat;
   });
   return Object.keys(byId).map(function(k){ return byId[k]; });
+}
+
+
+/* ---------- edit plan manual dari dashboard ---------- */
+function manualSheet_(){
+  const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(TAB_MANUAL);
+  if(!sh){ sh = ss.insertSheet(TAB_MANUAL); sh.getRange(1, 1, 1, 4).setValues([['ID-IHLD', 'OLEH', 'WAKTU', 'PLAN (JSON)']]); sh.setFrozenRows(1); }
+  return sh;
+}
+function manualIds_(){ const sh = manualSheet_(), n = sh.getLastRow(), o = {}; if(n < 2) return o; sh.getRange(2, 1, n - 1, 1).getValues().forEach(function(r){ const id = String(r[0]).trim(); if(id) o[id] = 1; }); return o; }
+function manualLog_(id, oleh, des){
+  const sh = manualSheet_(), n = sh.getLastRow(), row = [id, oleh || '', new Date(), JSON.stringify(des)];
+  if(n >= 2){ const ids = sh.getRange(2, 1, n - 1, 1).getValues(); for(let i = 0; i < ids.length; i++) if(String(ids[i][0]).trim() === id){ sh.getRange(i + 2, 1, 1, 4).setValues([row]); return; } }
+  sh.appendRow(row);
+}
+/* b: {id, nama, oleh, des:{DESIGNATOR: volume}} -> tulis ke baris LoP di PLAN_IHLD (tambah baris/kolom kalau belum ada) */
+function planSet_(b){
+  const id = String(b.id || '').trim(); if(!/^\d{6,}$/.test(id)) return { ok: false, err: 'ID-IHLD tidak valid' };
+  const des = {}; Object.keys(b.des || {}).forEach(function(k){ const v = Number(b.des[k]); if(k && isFinite(v) && v > 0) des[desKey_(k)] = v; });
+  const sh = planSheet_(), rows = readTable_(sh); let r = rows.filter(function(x){ return x.id === id; })[0];
+  if(!r){ r = { id: id, nama: String(b.nama || ''), diambil: new Date(), boq: 'MANUAL', totalBoq: '', kml: '', kmlLink: '', des: {} }; rows.push(r); }
+  r.des = des; if(r.boq !== 'OK') r.boq = 'MANUAL'; if(!r.nama && b.nama) r.nama = String(b.nama);
+  writeTable_(sh, rows); manualLog_(id, String(b.oleh || ''), des);
+  return { ok: true, id: id, des: des };
 }
 
 function doGet(e){
@@ -174,6 +199,7 @@ function doPost(e){
   const lock = LockService.getScriptLock(); lock.waitLock(60000);
   try{
     const b = JSON.parse(e.postData.contents || '{}'); if(!pinOk_(b.pin)) return json_({ ok: false, err: 'PIN salah' });
+    if(b.action === 'plan_set') return json_(planSet_(b));
     if(b.action !== 'put') return json_({ ok: false, err: 'aksi tidak dikenal' });
     const sh = planSheet_(), now = new Date(), ups = [], res = [];
     (b.items || []).forEach(function(it){
@@ -189,4 +215,4 @@ function doPost(e){
 }
 
 /* Jalankan sekali dari editor untuk memberi izin Drive + Sheets. */
-function uji(){ planSheet_(); kmlFolder_(); Logger.log('IDs: ' + readIds_().length); }
+function uji(){ planSheet_(); manualSheet_(); kmlFolder_(); Logger.log('IDs: ' + readIds_().length); }
