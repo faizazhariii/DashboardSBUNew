@@ -2,7 +2,7 @@
    Tulis ke sheet lewat Apps Script (ProgressAPI.gs). Form yang sama nanti dipakai di Mini Web. */
 (function(){
   'use strict';
-  var PROGRESS_API_URL = '';   // tempel URL /exec dari ProgressAPI.gs (atau isi lewat panel Pengaturan di halaman)
+  var PROGRESS_API_URL = 'https://script.google.com/macros/s/AKfycbwtlvgn26y-e7sttIXlzBxR7Q9z5oGhrCawHpC2pI6jYaAvPrOTBDE4ksq18lMEqZZa0Q/exec';   // tempel URL /exec dari ProgressAPI.gs (atau isi lewat panel Pengaturan di halaman)
   var PLAN_API_URL = 'https://script.google.com/macros/s/AKfycbx3OpsH2zGAVtrKHY72Y2qbL9Njv4RYUhDUqlsElIj9wgv1gwWfCyd7QhDJ5xdR70ua3w/exec';   // PlanIhldAPI (edit plan -> tab PLAN_IHLD)
   var LS = { url:'progApiUrl', pin:'progPin', who:'progWho', planUrl:'planApiUrl' };
   var ls = function(k, v){ try{ if(v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); }catch(e){ return ''; } };
@@ -47,7 +47,7 @@
   var S = { pe:null, witel:'', ihld:{}, ihldCols:[], ihldMats:{}, ihldDate:{}, ihldState:'', over:{}, akum:{}, plan:{}, planState:{}, showAll:false, prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
   var esc = function(t){ return (t==null?'':String(t)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
   var strip = function(s){ return String(s||'').replace(/^\s*\d+(?:\.\d+)*[\.\-\)]?\s*/, '').trim() || String(s||''); };
-  var api = function(){ return (ls(LS.url) || PROGRESS_API_URL || '').trim(); };
+  var api = function(){ return (PROGRESS_API_URL || ls(LS.url) || '').trim(); };   /* URL tertanam menang atas pengaturan lama di browser */
 
 
   function daysSince(text){
