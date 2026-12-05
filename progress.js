@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   var PROGRESS_API_URL = '';   // tempel URL /exec dari ProgressAPI.gs (atau isi lewat panel Pengaturan di halaman)
-  var PLAN_API_URL = 'https://script.google.com/macros/s/AKfycbzAY1AYSZRaDITD_cE0wWOxr8Qx3dO2mLnI5W4kgCGVrqKZKHd9vc0ZMRs7GJS6Li55Lw/exec';   // PlanIhldAPI (edit plan -> tab PLAN_IHLD)
+  var PLAN_API_URL = 'https://script.google.com/macros/s/AKfycbx3OpsH2zGAVtrKHY72Y2qbL9Njv4RYUhDUqlsElIj9wgv1gwWfCyd7QhDJ5xdR70ua3w/exec';   // PlanIhldAPI (edit plan -> tab PLAN_IHLD)
   var LS = { url:'progApiUrl', pin:'progPin', who:'progWho', planUrl:'planApiUrl' };
   var ls = function(k, v){ try{ if(v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); }catch(e){ return ''; } };
   /* nama kolom kanonik (gaya PT3) -> nama kolom di sheet HEM / OLO */
