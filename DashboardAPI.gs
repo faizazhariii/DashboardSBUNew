@@ -1,0 +1,600 @@
+/**
+ * DashboardAPI.gs  -  SATU Apps Script untuk semua kebutuhan dashboard (digenerate oleh build-api.py, jangan diedit manual).
+ * Modul : progress (Update Progress LoP) | plan (PLAN_IHLD: BoQ/KML iHLD + edit plan) | catatan (Catatan QE) | kml (daftar KML Drive)
+ * Panggil: GET  ?mod=<modul>&action=...     POST {"mod":"<modul>","action":"..."}   (mod boleh dikosongkan kalau action-nya unik)
+ * Deploy : Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone.  Ubah kode -> Manage deployments > pensil > New version (URL tetap).
+ * PIN    : Project Settings > Script properties > PIN (berlaku untuk modul progress & plan; catatan & kml terbuka).
+ * Izin   : jalankan ujiSemua() sekali dari editor.
+ */
+
+/* ================= MODUL Progress (dari ProgressAPI.gs) ================= */
+const ModProgress = (function(){
+/**
+ * PROGRESS API — terima "Update Progress" dari Dashboard / Mini Web, tulis ke sheet.
+ * ---------------------------------------------------------------
+ *  - Tiap update dicatat (hanya tambah baris) di tab LOG_PROGRESS pada spreadsheet utama.
+ *  - MAI (data biasa): baris LoP di sheet ikut diperbarui (Status, Sub Status, Komitmen, Detail).
+ *  - TA & FH: tab "PT3 UNDER TA/FH" berisi IMPORTRANGE (formula spill) — MENULIS ke sel-selnya akan MERUSAK impor (#REF!).
+ *    Karena itu untuk TA/FH update hanya dicatat di LOG_PROGRESS (tulis:false), dan dashboard menampilkannya sebagai overlay.
+ *    Detail Status diisi format "d/m teks" (TA/MAI: ditaruh di DEPAN, FH: ditaruh di BELAKANG — sesuai kebiasaan tiap sheet).
+ *    Perubahan ini otomatis terdeteksi bot "PERUBAHAN LoP" dan halaman Update Terbaru.
+ *
+ * ================= CARA PASANG =================
+ * 1. https://script.google.com -> New project (standalone). Paste file ini.
+ * 2. (Disarankan) Project Settings > Script properties > tambah  PIN = <angka/kata bebas>.
+ *    PIN itu dimasukkan sekali di halaman Update Progress (disimpan di browser).
+ * 3. Run "uji" sekali (izinkan akses Sheets). Cek log: harus tampil nama tab & jumlah baris tiap program.
+ * 4. Deploy > New deployment > Web app: Execute as = Me, Who has access = Anyone. Salin URL /exec.
+ * 5. Tempel URL itu ke PROGRESS_API_URL di file progress.js (atau kirim ke Claude).
+ * 6. Akun yang deploy harus punya akses EDIT ke spreadsheet utama dan spreadsheet MAI.
+ * ---------------------------------------------------------------
+ */
+const LOG_SS_ID = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
+const TAB_LOG_PROGRESS = 'LOG_PROGRESS';
+const HDR_LOG_PROGRESS = ['waktu', 'program', 'id', 'nama', 'pengupdate', 'status', 'sub_status', 'komitmen', 'detail', 'catatan_sistem', 'awal_status', 'awal_sub', 'awal_komit', 'material'];
+
+const MATERIAL = { adss12: 'ADSS 12 (m)', adss24: 'ADSS 24 (m)', kabel48: 'Kabel 48 (m)', kabel96: 'Kabel 96 (m)', kabel288: 'Kabel 288 (m)', tiang7: 'Tiang 7m (btg)', hdpe: 'HDPE 40/33 (m)', kt12: 'KT 12 (m)',
+  odpPL8: 'ODP Solid PL-8 (unit)', odpPL16: 'ODP Solid PL-16 (unit)', odpPB8: 'ODP Solid PB-8 AS (unit)', odpPB16: 'ODP Solid PB-16 AS (unit)',
+  pu7140: 'PU-S7.0-140 (btg)', pu9140: 'PU-S9.0-140 (btg)', pu7400: 'PU-S7.0-400NM (btg)', adss48: 'ADSS 48D (m)', adss96: 'ADSS 96D (m)' };
+function matLabel_(k){ return MATERIAL[k] || (k + ' (' + (/^ODP/i.test(k) ? 'unit' : (/^PU-S/i.test(k) ? 'btg' : 'm')) + ')'); }
+function matKeyOk_(k){ return !!MATERIAL[k] || /^[A-Za-z0-9._\/ +-]{1,48}$/.test(k); }   /* kunci dinamis = designator iHLD */
+function matText_(m){ return Object.keys(m || {}).filter(function(k){ return Number(m[k]); }).map(function(k){ const l = matLabel_(k); return l.replace(/ \(.*\)/, '') + ' ' + (m[k] > 0 ? '+' : '') + m[k] + (l.match(/\((.*)\)/) || ['', ''])[1]; }).join(', '); }
+function matClean_(m){ const o = {}; Object.keys(m || {}).forEach(function(k){ if(!matKeyOk_(k)) return; const v = Number(m[k]); if(v && isFinite(v)) o[k] = v; }); return o; }
+
+const PROGRAMS = {
+  TA:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 1041674095, id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'prepend', tulis: false },
+  FH:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 745436831,  id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'append', tulis: false },
+  HEM: { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 1903950826, id: 'IHLD', nama: 'NAMA LOP', status: 'Progress Lapangan', sub: 'Sub Status', detail: 'Detail Progres', komit: 'Komitmen Golive', mode: 'prepend', tulis: true },
+  OLO: { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 595945143,  id: 'IHLD', nama: 'NAMA PROYEK', status: 'Progress Lapangan', sub: 'Sub Status', detail: 'Detail Progres', komit: 'Komitmen Golive', mode: 'prepend', tulis: true },
+  MAI: { ss: '1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k', gid: 0,           id: 'ID-IHLD', nama: 'NAMA LOP', status: 'Status', sub: 'SUB STATUS KONS', detail: 'DETAIL STATUS', komit: 'KOMITMEN GOLIVE', mode: 'prepend', tulis: true }
+};
+
+function norm_(s){ return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toUpperCase(); }
+function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function tz_(){ return Session.getScriptTimeZone() || 'Asia/Jakarta'; }
+
+function sheetOf_(cfg){
+  const ss = SpreadsheetApp.openById(cfg.ss);
+  const sh = ss.getSheets().filter(function(s){ return s.getSheetId() === cfg.gid; })[0];
+  if(!sh) throw new Error('Tab gid ' + cfg.gid + ' tidak ditemukan');
+  return sh;
+}
+/** Cari baris header (mengandung kolom ID) dan peta nama-kolom -> nomor kolom (1-based). */
+function petaHeader_(sh, cfg){
+  const maxScan = Math.min(sh.getLastRow(), 15);
+  const vals = sh.getRange(1, 1, maxScan, sh.getLastColumn()).getValues();
+  for(let r = 0; r < vals.length; r++){
+    if(vals[r].some(function(c){ return norm_(c) === norm_(cfg.id); })){
+      const map = {}; vals[r].forEach(function(h, i){ const k = norm_(h); if(k && !(k in map)) map[k] = i + 1; });
+      return { row: r + 1, map: map };
+    }
+  }
+  throw new Error('Header ' + cfg.id + ' tidak ditemukan');
+}
+function ambilLog_(){
+  const ss = SpreadsheetApp.openById(LOG_SS_ID);
+  let sh = ss.getSheetByName(TAB_LOG_PROGRESS);
+  if(!sh){ sh = ss.insertSheet(TAB_LOG_PROGRESS); sh.setFrozenRows(1); sh.getRange(1, 1, 1, HDR_LOG_PROGRESS.length).setValues([HDR_LOG_PROGRESS]).setFontWeight('bold'); }
+  return sh;
+}
+
+function doGet(e){
+  try{
+    const p = (e && e.parameter) || {};
+    const pin = PropertiesService.getScriptProperties().getProperty('PIN');
+    if(pin && p.pin !== pin) return json_({ ok: false, error: 'PIN salah' });
+    if(p.action === 'ping') return json_({ ok: true, programs: Object.keys(PROGRAMS) });
+    if(p.action === 'log') return json_(riwayat_(p.program, p.id));
+    if(p.action === 'latest') return json_(terbaru_(p.program));
+    if(p.action === 'update') return json_(update_(p));
+    return json_({ ok: false, error: 'action tidak dikenal' });
+  }catch(err){ return json_({ ok: false, error: String(err && err.message || err) }); }
+}
+function doPost(e){
+  try{
+    const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const pin = PropertiesService.getScriptProperties().getProperty('PIN');
+    if(pin && p.pin !== pin) return json_({ ok: false, error: 'PIN salah' });
+    return json_(p.action === 'log' ? riwayat_(p.program, p.id) : (p.action === 'latest' ? terbaru_(p.program) : update_(p)));
+  }catch(err){ return json_({ ok: false, error: String(err && err.message || err) }); }
+}
+
+function riwayat_(program, id){
+  const sh = ambilLog_(); if(sh.getLastRow() < 2) return { ok: true, log: [] };
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, HDR_LOG_PROGRESS.length).getDisplayValues()
+    .filter(function(r){ return r[1] === program && String(r[2]) === String(id); }).reverse().slice(0, 30)
+    .map(function(r){ let mt = ''; try{ mt = matText_(JSON.parse(r[13] || '{}')); }catch(e){} return { waktu: r[0], pengupdate: r[4], status: r[5], sub: r[6], komit: r[7], detail: r[8], material: mt }; });
+  return { ok: true, log: rows };
+}
+
+/** Update terakhir per LoP (status/sub/komitmen terbaru + nilai sheet saat itu), untuk overlay di dashboard. */
+function terbaru_(program){
+  const sh = ambilLog_(); if(sh.getLastRow() < 2) return { ok: true, items: {}, akum: {} };
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, HDR_LOG_PROGRESS.length).getValues(), out = {}, akum = {};
+  rows.forEach(function(r){
+    r = r.map(function(x, i){ return i === 0 && x instanceof Date ? x.toISOString() : String(x == null ? '' : x); });
+    if(r[1] !== program) return; const id = String(r[2]); const o = out[id] = out[id] || {};
+    if(r[5]){ o.status = r[5]; o.awalStatus = r[10]; }
+    if(r[6]){ o.sub = r[6]; o.awalSub = r[11]; }
+    if(r[7]){ o.komit = r[7]; o.awalKomit = r[12]; }
+    o.waktu = r[0]; o.pengupdate = r[4]; if(r[8]) o.detail = r[8];
+    try{ const m = JSON.parse(r[13] || '{}'); const a = akum[id] = akum[id] || {}; Object.keys(m).forEach(function(k){ a[k] = (a[k] || 0) + Number(m[k] || 0); }); }catch(e){}
+  });
+  return { ok: true, items: out, akum: akum };
+}
+
+function update_(p){
+  const cfg = PROGRAMS[p.program]; if(!cfg) throw new Error('program tidak dikenal: ' + p.program);
+  const id = String(p.id || '').trim(); if(!id) throw new Error('id kosong');
+  const material = matClean_(p.material), matTxt = matText_(material);
+  const detail = [matTxt, String(p.detail || '').replace(/\s+/g, ' ').trim()].filter(Boolean).join(' — ').slice(0, 2000);
+  const status = String(p.status || '').trim(), sub = String(p.sub || '').trim(), komit = String(p.komit || '').trim();
+  if(!detail && !status && !sub && !komit && !matTxt) throw new Error('tidak ada yang diubah');
+
+  const lock = LockService.getScriptLock(); if(!lock.tryLock(20000)) throw new Error('server sibuk, coba lagi');
+  try{
+    if(!cfg.tulis){
+      ambilLog_().appendRow([new Date(), p.program, id, String(p.nama || ''), p.pengupdate || '', status, sub, komit, detail, 'hanya dicatat (sheet sumber berisi IMPORTRANGE)', String(p.awal_status || ''), String(p.awal_sub || ''), String(p.awal_komit || ''), JSON.stringify(material)]);
+      return { ok: true, logOnly: true, catatan: [] };
+    }
+    const sh = sheetOf_(cfg), h = petaHeader_(sh, cfg);
+    const cId = h.map[norm_(cfg.id)];
+    const ids = sh.getRange(h.row + 1, cId, Math.max(sh.getLastRow() - h.row, 1), 1).getDisplayValues();
+    let idx = -1; for(let i = 0; i < ids.length; i++){ if(String(ids[i][0]).trim() === id){ idx = i; break; } }
+    if(idx < 0) throw new Error('ID ' + id + ' tidak ditemukan di sheet ' + p.program);
+    const row = h.row + 1 + idx;
+    const nama = h.map[norm_(cfg.nama)] ? String(sh.getRange(row, h.map[norm_(cfg.nama)]).getDisplayValue()) : '';
+    const catatan = [];
+
+    const tulis = function(kunci, nilai, label){
+      const col = h.map[norm_(cfg[kunci])]; if(!col){ catatan.push('kolom ' + label + ' tidak ada'); return; }
+      sh.getRange(row, col).setValue(nilai);
+    };
+    if(status) tulis('status', status, 'Status');
+    if(sub) tulis('sub', sub, 'Sub Status');
+    if(komit){
+      const col = h.map[norm_(cfg.komit)];
+      if(!col) catatan.push('kolom Komitmen tidak ada');
+      else{
+        const m = komit.match(/^(\d{4})-(\d{2})-(\d{2})$/); const cell = sh.getRange(row, col);
+        const isDate = cell.getValue() instanceof Date || cell.getNumberFormat().toLowerCase().indexOf('d') >= 0 || cell.getNumberFormat().toLowerCase().indexOf('y') >= 0;
+        if(m) cell.setValue(isDate ? new Date(+m[1], +m[2] - 1, +m[3]) : (+m[3]) + '/' + (+m[2]) + '/' + m[1]); else cell.setValue(komit);
+      }
+    }
+    if(detail){
+      const col = h.map[norm_(cfg.detail)];
+      if(!col) catatan.push('kolom Detail tidak ada');
+      else{
+        const now = new Date(), tgl = Utilities.formatDate(now, tz_(), 'd/M');
+        const entri = tgl + ' ' + detail + (p.pengupdate ? ' (' + String(p.pengupdate).slice(0, 20) + ')' : '');
+        const cell = sh.getRange(row, col), lama = String(cell.getValue() || '').trim();
+        cell.setValue(!lama ? entri : (cfg.mode === 'append' ? lama + ', ' + entri : entri + ', ' + lama));
+      }
+    }
+    ambilLog_().appendRow([new Date(), p.program, id, nama, p.pengupdate || '', status, sub, komit, detail, catatan.join('; '), String(p.awal_status || ''), String(p.awal_sub || ''), String(p.awal_komit || ''), JSON.stringify(material)]);
+    return { ok: true, row: row, nama: nama, catatan: catatan };
+  } finally { lock.releaseLock(); }
+}
+
+/** Uji sekali dari editor: cek akses & kolom tiap program (tidak menulis apa pun). */
+function uji(){
+  Object.keys(PROGRAMS).forEach(function(k){
+    const cfg = PROGRAMS[k];
+    if(!cfg.tulis){ Logger.log(k + ' → mode catat-saja (tidak menulis ke sheet sumber)'); return; }
+    try{ const sh = sheetOf_(cfg), h = petaHeader_(sh, cfg);
+      const kolom = ['id', 'nama', 'status', 'sub', 'detail', 'komit'].map(function(x){ return cfg[x] + ':' + (h.map[norm_(cfg[x])] ? 'ok' : 'TIDAK ADA'); }).join(', ');
+      Logger.log(k + ' → tab "' + sh.getName() + '", header baris ' + h.row + ', ' + (sh.getLastRow() - h.row) + ' baris | ' + kolom);
+    }catch(e){ Logger.log(k + ' GAGAL: ' + e.message); }
+  });
+}
+
+return { doGet: (typeof doGet === 'function' ? doGet : null), doPost: (typeof doPost === 'function' ? doPost : null), uji: (typeof uji === 'function' ? uji : function(){}) };
+})();
+
+/* ================= MODUL Plan (dari PlanIhldAPI.gs) ================= */
+const ModPlan = (function(){
+/**
+ * PlanIhldAPI.gs  —  Penerima BoQ + KML dari iHLD (Web app)
+ * Tab "PLAN_IHLD"  : satu baris per LoP x designator (volume > 0)  -> dibaca dashboard (plan material)
+ * Tab "IHLD_FILES" : satu baris per LoP (status BoQ, link KML di Drive)
+ * Drive            : folder "KML_IHLD" berisi <ID>.kml
+ *
+ * Deploy: Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone.
+ * PIN (opsional): Project Settings > Script properties > PIN
+ */
+const MAIN_SS = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
+/* Sumber daftar ID-IHLD. Tambah baris baru kalau ada sheet LoP lain: [spreadsheetId, gid] */
+const ID_SOURCES = [
+  [MAIN_SS, 1041674095],                                   // PT3 UNDER TA
+  [MAIN_SS, 745436831],                                    // PT3 UNDER FH
+  ['1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k', 0],     // MAI
+  [MAIN_SS, 1903950826],                                   // HEM (kolom IHLD)
+  [MAIN_SS, 595945143]                                     // OLO (kolom IHLD)
+];
+/* Kosongkan = tab hasil ditulis di spreadsheet utama. Kalau sering timeout, buat spreadsheet kosong baru dan isi ID-nya di sini. */
+const OUT_SS = '';
+/* BoQ lebih tua dari ini (hari) diambil ulang otomatis oleh sinkron berikutnya (menangkap revisi desain). */
+const REFRESH_DAYS = 14;
+const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD', TAB_MANUAL = 'PLAN_MANUAL';
+/* Satu LoP = satu baris. Kolom tetap di kiri, lalu satu kolom per designator (volume): ODP, TIANG, KABEL. */
+const FIXED = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'TOTAL BOQ (Rp)', 'TOTAL TIANG (unit)', 'TOTAL KABEL (m)', 'TOTAL ODP (unit)', 'KML', 'KML LINK'];
+
+function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function pinOk_(p){ const pin = PropertiesService.getScriptProperties().getProperty('PIN'); return !pin || String(p || '') === pin; }
+
+/* ---------- parser XLSX (tanpa library) ---------- */
+function xmlDecode_(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,function(_, n){ return String.fromCharCode(+n); }).replace(/&amp;/g,'&'); }
+function colNum_(ref){ const m = /^([A-Z]+)/.exec(ref); let n = 0; for(const c of m[1]) n = n * 26 + (c.charCodeAt(0) - 64); return n; }
+function sharedStrings_(xml){
+  const out = [], re = /<si>([\s\S]*?)<\/si>/g; let m;
+  while((m = re.exec(xml)) !== null){ let t = '', r2 = /<t[^>]*>([\s\S]*?)<\/t>/g, x; while((x = r2.exec(m[1])) !== null) t += x[1]; out.push(xmlDecode_(t)); }
+  return out;
+}
+function sheetRows_(xml, ss){
+  const rows = {}, reRow = /<row [^>]*?r="(\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g; let m;
+  while((m = reRow.exec(xml)) !== null){
+    const rn = +m[1], body = m[2] || '', cells = {}, reC = /<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let c;
+    while((c = reC.exec(body)) !== null){
+      const at = c[1], inner = c[2] || '', ref = /r="([A-Z]+\d+)"/.exec(at); if(!ref) continue;
+      const t = (/t="(\w+)"/.exec(at) || [])[1], v = (/<v>([\s\S]*?)<\/v>/.exec(inner) || [])[1];
+      let val = null;
+      if(t === 's' && v !== undefined) val = ss[+v];
+      else if(t === 'inlineStr'){ const tt = /<t[^>]*>([\s\S]*?)<\/t>/.exec(inner); val = tt ? xmlDecode_(tt[1]) : null; }
+      else if(v !== undefined){ const n = Number(v); val = isNaN(n) ? xmlDecode_(v) : n; }
+      if(val !== null && val !== '') cells[colNum_(ref[1])] = val;
+    }
+    rows[rn] = cells;
+  }
+  return rows;
+}
+/* Hanya simpan: TIANG, KABEL (semua tipe), ODP. Selain itu dibuang supaya ringan. */
+function kategori_(des, ura){
+  const d = String(des).trim();
+  if(/^ODP[\s-]/i.test(d)) return 'ODP';        // ODP Solid-PB-8 AS, ODP-SOLID-PL-8, dst
+  if(/^PU-S\d/i.test(d)) return 'TIANG';        // tiang besi (aksesoris PU-AS-* tidak ikut)
+  if(/^(AC|DC)-OF-/i.test(d)) return 'KABEL';    // kabel udara/duct semua tipe (baris M-/J- tidak ikut)
+  return '';
+}
+/* hasil: {nama, items:[{des,uraian,satuan,vol,mat,jasa}], totalMat, totalJasa} */
+function parseBoq_(ssXml, sheetXml){
+  const rows = sheetRows_(sheetXml, sharedStrings_(ssXml)), keys = Object.keys(rows).map(Number).sort(function(a, b){ return a - b; });
+  let nama = '', volCol = 7, hdr = 0;
+  keys.forEach(function(r){ Object.keys(rows[r]).forEach(function(c){ const v = rows[r][c]; if(typeof v === 'string'){
+    if(!nama && /^PROJECT\s*:/i.test(v)) nama = v.replace(/^PROJECT\s*:\s*/i, '').trim();
+    if(!hdr && v.trim().toUpperCase() === 'VOL'){ volCol = +c; hdr = r; } } }); });
+  const items = []; let tm = 0, tj = 0;
+  keys.forEach(function(r){
+    if(r <= hdr + 1) return; const row = rows[r], des = row[2], vol = row[volCol];
+    if(typeof des !== 'string' || typeof vol !== 'number' || !(vol > 0)) return;
+    const mat = Number(row[volCol + 1]) || 0, jasa = Number(row[volCol + 2]) || 0; tm += mat; tj += jasa;
+    /* BoQ OLO/HEM (amandemen kontrak) berkode M-xxx (material) dan J-xxx (jasa) dengan volume sama: hitung M- saja, buang awalan. */
+    let dn = des.trim(); if(/^J-/i.test(dn)) return; dn = dn.replace(/^M-/i, '');
+    const ura = String(row[3] || '').trim(), kat = kategori_(dn, ura); if(!kat) return;
+    items.push({ kat: kat, des: dn, uraian: ura, satuan: String(row[4] || '').trim(), vol: vol, mat: mat, jasa: jasa });
+  });
+  return { nama: nama, items: items, totalMat: tm, totalJasa: tj };
+}
+function parseBoqBase64_(b64){
+  const blobs = Utilities.unzip(Utilities.newBlob(Utilities.base64Decode(b64), 'application/zip', 'boq.zip')), byName = {};
+  blobs.forEach(function(b){ byName[b.getName()] = b; });
+  const ss = byName['xl/sharedStrings.xml'], sh = byName['xl/worksheets/sheet1.xml'];
+  if(!sh) throw new Error('sheet1.xml tidak ada (bukan xlsx BoQ iHLD?)');
+  return parseBoq_(ss ? ss.getDataAsString('UTF-8') : '', sh.getDataAsString('UTF-8'));
+}
+
+/* ---------- sheet & drive ---------- */
+function open_(id){
+  let err; for(let i = 0; i < 5; i++){ try{ return SpreadsheetApp.openById(id); }catch(e){ err = e; Utilities.sleep(2000 * (i + 1)); } }
+  throw err;
+}
+function kmlFolder_(){ const it = DriveApp.getFoldersByName(KML_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(KML_FOLDER); }
+function saveKml_(id, b64){
+  const folder = kmlFolder_(), name = id + '.kml', blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/vnd.google-earth.kml+xml', name), it = folder.getFilesByName(name);
+  let f; if(it.hasNext()){ f = it.next(); f.setContent(blob.getDataAsString('UTF-8')); } else f = folder.createFile(blob);
+  return { fileId: f.getId(), url: f.getUrl() };
+}
+function readIds_(only){
+  const out = {}; ID_SOURCES.forEach(function(s){
+    if(only && only.length && only.indexOf(String(s[1])) < 0) return;
+    try{
+      const ss = open_(s[0]), sh = ss.getSheets().filter(function(x){ return x.getSheetId() === s[1]; })[0]; if(!sh) return;
+      const v = sh.getDataRange().getValues(); let hr = -1, col = -1;
+      for(let i = 0; i < Math.min(v.length, 15) && hr < 0; i++) for(let j = 0; j < v[i].length; j++) if(/^(ID-)?IHLD$/.test(String(v[i][j]).trim().toUpperCase())){ hr = i; col = j; break; }
+      if(hr < 0) return; for(let i = hr + 1; i < v.length; i++){ const id = String(v[i][col]).trim(); if(/^\d{6,}$/.test(id)) out[id] = 1; }
+    }catch(e){}
+  });
+  return Object.keys(out);
+}
+
+/* ---------- tabel lebar: 1 LoP = 1 baris ---------- */
+function desKey_(d){ return String(d).replace(/\s+/g, ' ').trim().toUpperCase(); }
+function katRank_(name){ const k = kategori_(name, ''); return k === 'ODP' ? 0 : (k === 'TIANG' ? 1 : (k === 'KABEL' ? 2 : 3)); }
+function cmpDes_(a, b){ return katRank_(a) - katRank_(b) || a.localeCompare(b, 'en', { numeric: true }); }
+/* rows: [{id,nama,diambil,boq,totalBoq,kml,kmlLink,des:{KEY:vol}}] -> matriks 2D (header + baris) */
+function buildMatrix_(rows){
+  const set = {}; rows.forEach(function(r){ Object.keys(r.des).forEach(function(k){ set[k] = 1; }); });
+  const names = Object.keys(set).sort(cmpDes_), head = FIXED.concat(names), out = [head];
+  rows.forEach(function(r){
+    let t = 0, k = 0, o = 0; Object.keys(r.des).forEach(function(n){ const c = kategori_(n, ''), v = Number(r.des[n]) || 0; if(c === 'TIANG') t += v; else if(c === 'KABEL') k += v; else if(c === 'ODP') o += v; });
+    const row = [r.id, r.nama, r.diambil, r.boq, r.totalBoq, t || '', k || '', o || '', r.kml, r.kmlLink];
+    names.forEach(function(n){ row.push(r.des[n] !== undefined ? r.des[n] : ''); }); out.push(row);
+  });
+  return out;
+}
+function readTable_(sh){
+  const n = sh.getLastRow(), m = sh.getLastColumn(); if(n < 2 || m < FIXED.length) return [];
+  const v = sh.getRange(1, 1, n, m).getValues(), head = v[0].map(String), rows = [];
+  for(let i = 1; i < n; i++){
+    const r = v[i]; if(!String(r[0]).trim()) continue; const des = {};
+    for(let j = FIXED.length; j < m; j++){ if(head[j] && r[j] !== '' && r[j] !== null) des[head[j]] = r[j]; }
+    rows.push({ id: String(r[0]).trim(), nama: r[1], diambil: r[2], boq: r[3], totalBoq: r[4], kml: r[8], kmlLink: r[9], des: des });
+  }
+  return rows;
+}
+function planSheet_(){
+  const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(TAB_PLAN); if(!sh) sh = ss.insertSheet(TAB_PLAN);
+  if(sh.getLastRow() < 1){ sh.getRange(1, 1, 1, FIXED.length).setValues([FIXED]); sh.setFrozenRows(1); sh.setFrozenColumns(2); }
+  return sh;
+}
+function writeTable_(sh, rows){
+  const mat = buildMatrix_(rows), w = mat[0].length, h = mat.length;
+  if(sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
+  if(sh.getMaxRows() < h + 5) sh.insertRowsAfter(sh.getMaxRows(), h + 5 - sh.getMaxRows());
+  sh.clearContents(); sh.getRange(1, 1, h, w).setValues(mat); sh.getRange(1, 1, 1, w).setFontWeight('bold'); sh.setFrozenRows(1); sh.setFrozenColumns(2);
+}
+/* terapkan hasil unduhan: items [{id, nama, totalBoq, des, boqOk, kmlOk, kmlLink}] ke daftar baris */
+function applyUpdates_(rows, ups, now){
+  const byId = {}, man = manualIds_(); rows.forEach(function(r){ byId[r.id] = r; });
+  ups.forEach(function(u){
+    if(man[u.id] && byId[u.id]){ const m = byId[u.id]; if(u.kmlStat === 'OK'){ m.kml = 'OK'; m.kmlLink = u.kmlLink; } return; }   /* plan diedit manual: jangan ditimpa BoQ iHLD */
+    const r = byId[u.id] || (byId[u.id] = { id: u.id, nama: '', diambil: '', boq: '', totalBoq: '', kml: '', kmlLink: '', des: {} });
+    r.diambil = now;
+    if(u.boqStat === 'OK'){ r.boq = 'OK'; r.nama = u.nama || r.nama; r.totalBoq = u.totalBoq; r.des = u.des; } else if(!r.boq || r.boq !== 'OK') r.boq = u.boqStat;
+    if(u.kmlStat === 'OK'){ r.kml = 'OK'; r.kmlLink = u.kmlLink; } else if(r.kml !== 'OK') r.kml = u.kmlStat;
+  });
+  return Object.keys(byId).map(function(k){ return byId[k]; });
+}
+
+
+/* ---------- edit plan manual dari dashboard ---------- */
+function manualSheet_(){
+  const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(TAB_MANUAL);
+  if(!sh){ sh = ss.insertSheet(TAB_MANUAL); sh.getRange(1, 1, 1, 4).setValues([['ID-IHLD', 'OLEH', 'WAKTU', 'PLAN (JSON)']]); sh.setFrozenRows(1); }
+  return sh;
+}
+function manualIds_(){ const sh = manualSheet_(), n = sh.getLastRow(), o = {}; if(n < 2) return o; sh.getRange(2, 1, n - 1, 1).getValues().forEach(function(r){ const id = String(r[0]).trim(); if(id) o[id] = 1; }); return o; }
+function manualLog_(id, oleh, des){
+  const sh = manualSheet_(), n = sh.getLastRow(), row = [id, oleh || '', new Date(), JSON.stringify(des)];
+  if(n >= 2){ const ids = sh.getRange(2, 1, n - 1, 1).getValues(); for(let i = 0; i < ids.length; i++) if(String(ids[i][0]).trim() === id){ sh.getRange(i + 2, 1, 1, 4).setValues([row]); return; } }
+  sh.appendRow(row);
+}
+/* b: {id, nama, oleh, des:{DESIGNATOR: volume}} -> tulis ke baris LoP di PLAN_IHLD (tambah baris/kolom kalau belum ada) */
+function planSet_(b){
+  const id = String(b.id || '').trim(); if(!/^\d{6,}$/.test(id)) return { ok: false, err: 'ID-IHLD tidak valid' };
+  const des = {}; Object.keys(b.des || {}).forEach(function(k){ const v = Number(b.des[k]); if(k && isFinite(v) && v > 0) des[desKey_(k)] = v; });
+  const sh = planSheet_(), rows = readTable_(sh); let r = rows.filter(function(x){ return x.id === id; })[0];
+  if(!r){ r = { id: id, nama: String(b.nama || ''), diambil: new Date(), boq: 'MANUAL', totalBoq: '', kml: '', kmlLink: '', des: {} }; rows.push(r); }
+  r.des = des; if(r.boq !== 'OK') r.boq = 'MANUAL'; if(!r.nama && b.nama) r.nama = String(b.nama);
+  writeTable_(sh, rows); manualLog_(id, String(b.oleh || ''), des);
+  return { ok: true, id: id, des: des };
+}
+
+function doGet(e){
+  const p = (e && e.parameter) || {}; if(!pinOk_(p.pin)) return json_({ ok: false, err: 'PIN salah' });
+  if(p.action === 'ids'){
+    const lim = Date.now() - REFRESH_DAYS * 86400000, rows = readTable_(planSheet_()), done = [];
+    rows.forEach(function(r){ const t = r.diambil instanceof Date ? r.diambil.getTime() : Date.parse(r.diambil); if(r.boq === 'OK' && String(r.kml).indexOf('GAGAL') !== 0 && t && t > lim) done.push(r.id); });
+    return json_({ ok: true, ids: readIds_(p.gids ? String(p.gids).split(',') : null), done: done, total: rows.length, refreshHari: REFRESH_DAYS });
+  }
+  if(p.action === 'ping') return json_({ ok: true });
+  return json_({ ok: true, info: 'PlanIhldAPI siap', tab: TAB_PLAN });
+}
+
+function doPost(e){
+  const lock = LockService.getScriptLock(); lock.waitLock(60000);
+  try{
+    const b = JSON.parse(e.postData.contents || '{}'); if(!pinOk_(b.pin)) return json_({ ok: false, err: 'PIN salah' });
+    if(b.action === 'plan_set') return json_(planSet_(b));
+    if(b.action !== 'put') return json_({ ok: false, err: 'aksi tidak dikenal' });
+    const sh = planSheet_(), now = new Date(), ups = [], res = [];
+    (b.items || []).forEach(function(it){
+      const id = String(it.id), u = { id: id, boqStat: 'KOSONG', kmlStat: 'KOSONG', des: {}, nama: '', totalBoq: '', kmlLink: '' };
+      try{ if(it.boq){ const r = parseBoqBase64_(it.boq); u.nama = r.nama; u.totalBoq = r.totalMat + r.totalJasa; r.items.forEach(function(x){ const k = desKey_(x.des); u.des[k] = (u.des[k] || 0) + x.vol; }); u.boqStat = 'OK'; } }catch(err){ u.boqStat = 'GAGAL: ' + err.message; }
+      try{ if(it.kml){ u.kmlLink = saveKml_(id, it.kml).url; u.kmlStat = 'OK'; } }catch(err){ u.kmlStat = 'GAGAL: ' + err.message; }
+      ups.push(u); res.push({ id: id, boq: u.boqStat, kml: u.kmlStat, kolom: Object.keys(u.des).length });
+    });
+    writeTable_(sh, applyUpdates_(readTable_(sh), ups, now));
+    return json_({ ok: true, hasil: res });
+  }catch(err){ return json_({ ok: false, err: String(err && err.message || err) }); }
+  finally{ lock.releaseLock(); }
+}
+
+/* Jalankan sekali dari editor untuk memberi izin Drive + Sheets. */
+function uji(){ planSheet_(); manualSheet_(); kmlFolder_(); Logger.log('IDs: ' + readIds_().length); }
+
+return { doGet: (typeof doGet === 'function' ? doGet : null), doPost: (typeof doPost === 'function' ? doPost : null), uji: (typeof uji === 'function' ? uji : function(){}) };
+})();
+
+/* ================= MODUL Catatan (dari CatatanQeAPI.gs) ================= */
+const ModCatatan = (function(){
+/**
+ * CATATAN QE API — simpan kolom "Catatan" dari halaman QE Dashboard (Dusem, BRT Medan, QE Lubuk Pakam) ke Google Sheet.
+ * Project Apps Script TERPISAH (beri nama "Catatan QE"). Tanpa PIN.
+ * ---------------------------------------------------------------
+ * Catatan otomatis masuk ke tab di spreadsheet PROGRESS DEPLOYMENT - ED SUMBAGUT:
+ *   CATATAN DUSEM : NAMA LOP | CATATAN | OLEH | WAKTU
+ *   CATATAN BRT   : SEGMEN | ITEM | CATATAN | OLEH | WAKTU
+ *   CATATAN LP    : JALAN | ITEM | CATATAN | OLEH | WAKTU
+ *   LOG_CATATAN   : riwayat semua perubahan (otomatis dibuat)
+ *
+ * CARA PASANG
+ * 1. script.google.com -> New project -> beri nama "Catatan QE" -> tempel file ini -> Save.
+ * 2. Pilih fungsi "uji" -> Run -> izinkan akses Spreadsheet (akun harus punya akses EDIT ke spreadsheet di atas).
+ * 3. Deploy > New deployment > Web app: Execute as = Me, Who has access = Anyone. Salin URL /exec.
+ * 4. Kirim URL /exec ke Claude (atau isi NOTE_API_URL di qe-recap.js).
+ * 5. Setiap mengubah kode: Deploy > Manage deployments > pensil > New version > Deploy.
+ * ---------------------------------------------------------------
+ */
+var QE_SS_ID = '1dJxjgK-Y57g4Qii-M3SDgVXmWBVjNLvKjNQaiaUbDkc';
+var CAT_TABS = {
+  DUSEM: { tab:'CATATAN DUSEM', hdr:['NAMA LOP','CATATAN','OLEH','WAKTU'],           nKey:1 },
+  BRT:   { tab:'CATATAN BRT',   hdr:['SEGMEN','ITEM','CATATAN','OLEH','WAKTU'],       nKey:2 },
+  LP:    { tab:'CATATAN LP',    hdr:['JALAN','ITEM','CATATAN','OLEH','WAKTU'],        nKey:2 }
+};
+function catSheet_(ss, m){
+  var c = CAT_TABS[m], sh = ss.getSheetByName(c.tab);
+  if(!sh){ sh = ss.insertSheet(c.tab); sh.setFrozenRows(1); sh.getRange(1,1,1,c.hdr.length).setValues([c.hdr]).setFontWeight('bold'); }
+  return sh;
+}
+function catOpen_(){
+  var last; for(var i = 0; i < 4; i++){ try{ return SpreadsheetApp.openById(QE_SS_ID); }catch(e){ last = e; Utilities.sleep(800*(i+1)); } }
+  throw last;
+}
+function catatanList_(){
+  var ss = catOpen_(), out = {};
+  Object.keys(CAT_TABS).forEach(function(m){
+    var c = CAT_TABS[m], sh = ss.getSheetByName(c.tab); if(!sh || sh.getLastRow() < 2) return;
+    sh.getRange(2,1,sh.getLastRow()-1,c.hdr.length).getValues().forEach(function(r){
+      if(!r[0]) return;
+      var lop = String(r[0]), item = c.nKey === 2 ? String(r[1]) : '', i0 = c.nKey;
+      var w = r[i0+2]; out[m+'|'+lop+'|'+item] = { t:String(r[i0]||''), by:String(r[i0+1]||''), at: w instanceof Date ? w.toISOString() : String(w||'') };
+    });
+  });
+  return out;
+}
+function catatanPut_(p){
+  var m = String(p.modul||'').toUpperCase(), c = CAT_TABS[m]; if(!c) return {ok:false, error:'modul tidak dikenal'};
+  var lop = String(p.lop||'').trim().slice(0,300), item = c.nKey === 2 ? String(p.item||'').trim().slice(0,300) : '';
+  var teks = String(p.teks == null ? '' : p.teks).slice(0,2000), oleh = String(p.oleh||'').trim().slice(0,60) || '-';
+  if(!lop) return {ok:false, error:'nama kosong'};
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try{
+    var ss = catOpen_(), sh = catSheet_(ss, m), now = new Date(), n = sh.getLastRow(), row = c.nKey === 2 ? [lop,item,teks,oleh,now] : [lop,teks,oleh,now], r = 0;
+    if(n >= 2){
+      var v = sh.getRange(2,1,n-1,c.nKey).getValues();
+      for(var i = 0; i < v.length; i++){ if(String(v[i][0]) === lop && (c.nKey === 1 || String(v[i][1]) === item)){ r = i+2; break; } }
+    }
+    if(r) sh.getRange(r,1,1,row.length).setValues([row]); else sh.appendRow(row);
+    var lg = ss.getSheetByName('LOG_CATATAN');
+    if(!lg){ lg = ss.insertSheet('LOG_CATATAN'); lg.setFrozenRows(1); lg.getRange(1,1,1,6).setValues([['WAKTU','MODUL','LOP / SEGMEN / JALAN','ITEM','CATATAN','OLEH']]).setFontWeight('bold'); }
+    lg.appendRow([now, m, lop, item, teks, oleh]);
+    return {ok:true, at: now.toISOString()};
+  } finally { lock.releaseLock(); }
+}
+
+
+function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function doGet(e){
+  try{
+    var p = (e && e.parameter) || {};
+    if(p.action === 'catatan') return out_({ok:true, notes:catatanList_()});
+    return out_({ok:true, info:'Catatan QE API siap', actions:['catatan']});
+  }catch(err){ return out_({ok:false, error:String(err && err.message || err)}); }
+}
+function doPost(e){
+  try{
+    var p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if(p.action === 'catatan_put') return out_(catatanPut_(p));
+    return out_({ok:false, error:'action tidak dikenal'});
+  }catch(err){ return out_({ok:false, error:String(err && err.message || err)}); }
+}
+function uji(){ Logger.log('catatan terbaca: ' + Object.keys(catatanList_()).length); }
+
+return { doGet: (typeof doGet === 'function' ? doGet : null), doPost: (typeof doPost === 'function' ? doPost : null), uji: (typeof uji === 'function' ? uji : function(){}) };
+})();
+
+/* ================= MODUL Kml (dari KmlDriveAPI.gs) ================= */
+const ModKml = (function(){
+/**
+ * KmlDriveAPI.gs — Web App kecil supaya dashboard bisa membaca file KML/KMZ
+ * dari folder Google Drive "KaeMeL" secara otomatis (file baru langsung terbaca).
+ *
+ * CARA PASANG (sekali saja):
+ * 1. script.google.com → Proyek baru → tempel seluruh file ini → Simpan.
+ * 2. Deploy → Deployment baru → jenis "Aplikasi web"
+ *      Jalankan sebagai : Saya (akun yang punya folder KaeMeL)
+ *      Yang punya akses : Siapa saja
+ *    → Deploy → izinkan akses Drive → salin URL yang berakhiran /exec
+ * 3. Kirim URL /exec itu ke Claude (atau isi KML_API_URL di kml-links.js).
+ *
+ * Keamanan: hanya file di dalam folder ROOT_FOLDER_ID (KaeMeL) yang bisa dibaca.
+ */
+var ROOT_FOLDER_ID = '1Gsrj6ko7Bkb9M6V7a-v_Tyrb9JhdjF1h'; // folder KaeMeL
+
+function doGet(e){
+  var p = (e && e.parameter) || {};
+  try{
+    if(p.action === 'list') return out_(listFolder_(p.folder || ROOT_FOLDER_ID));
+    if(p.action === 'get')  return out_(getFile_(p.id));
+    return out_({ok:true, info:'KML Drive API', actions:['list','get']});
+  }catch(err){
+    return out_({ok:false, error:String(err && err.message || err)});
+  }
+}
+
+function out_(o){
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* apakah folder/file berada di bawah ROOT_FOLDER_ID? */
+function inRoot_(item){
+  if(item.getId() === ROOT_FOLDER_ID) return true;
+  var ps = item.getParents();
+  while(ps.hasNext()){ if(inRoot_(ps.next())) return true; }
+  return false;
+}
+
+function listFolder_(folderId){
+  var f = DriveApp.getFolderById(folderId);
+  if(!inRoot_(f)) throw new Error('Folder di luar KaeMeL');
+  var files = [], it = f.getFiles();
+  while(it.hasNext()){
+    var x = it.next(), n = x.getName(), m = n.match(/\.(kml|kmz)$/i);
+    if(!m) continue;
+    files.push({id:x.getId(), name:n.replace(/\.(kml|kmz)$/i,''), ext:m[1].toLowerCase(), size:x.getSize(), date:Utilities.formatDate(x.getLastUpdated(),'Asia/Jakarta','yyyy-MM-dd')});
+  }
+  files.sort(function(a,b){ return a.name < b.name ? -1 : 1; });
+  return {ok:true, folder:f.getName(), files:files};
+}
+
+function getFile_(id){
+  var x = DriveApp.getFileById(id);
+  if(!inRoot_(x)) throw new Error('File di luar KaeMeL');
+  var n = x.getName(), m = n.match(/\.(kml|kmz)$/i);
+  if(!m) throw new Error('Bukan KML/KMZ');
+  return {ok:true, id:id, ext:m[1].toLowerCase(), b64:Utilities.base64Encode(x.getBlob().getBytes())};
+}
+
+/* Uji manual dari editor: Run → testList */
+function testList(){ Logger.log(JSON.stringify(listFolder_('12oYzeI6sbR5fep4boX8-aXZJD-LHvNtF')).slice(0,500)); }
+
+return { doGet: (typeof doGet === 'function' ? doGet : null), doPost: (typeof doPost === 'function' ? doPost : null), uji: (typeof testList === 'function' ? testList : function(){}) };
+})();
+
+
+/* ================= ROUTER ================= */
+const MODS_ = { progress: ModProgress, plan: ModPlan, catatan: ModCatatan, kml: ModKml };
+const ROUTE_ = { ids: 'plan', put: 'plan', plan_set: 'plan', catatan: 'catatan', catatan_put: 'catatan', list: 'kml', get: 'kml', log: 'progress', latest: 'progress', update: 'progress' };
+function jsonR_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function modOf_(mod, action){ const m = String(mod || ROUTE_[action] || '').toLowerCase(); return MODS_[m] ? m : ''; }
+function doGet(e){
+  const p = (e && e.parameter) || {}, m = modOf_(p.mod, p.action);
+  if(!m){
+    if(!p.action || p.action === 'ping') return jsonR_({ ok: true, info: 'Dashboard API siap', modules: Object.keys(MODS_), programs: ['TA', 'FH', 'HEM', 'OLO', 'MAI'] });
+    return jsonR_({ ok: false, error: 'modul/action tidak dikenal: ' + (p.mod || '') + ' ' + (p.action || ''), modules: Object.keys(MODS_) });
+  }
+  return MODS_[m].doGet(e);
+}
+function doPost(e){
+  let b = {}; try{ b = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }catch(err){ return jsonR_({ ok: false, error: 'body bukan JSON' }); }
+  const m = modOf_(b.mod, b.action) || (b.action ? '' : 'progress');   /* POST lama tanpa action = update progress */
+  if(!m || !MODS_[m].doPost) return jsonR_({ ok: false, error: 'modul/action tidak dikenal: ' + (b.mod || '') + ' ' + (b.action || ''), modules: Object.keys(MODS_) });
+  return MODS_[m].doPost(e);
+}
+
+/* Jalankan dari editor: beri izin Drive + Sheets sekali, sekaligus tes tiap modul. */
+function ujiSemua(){ ModProgress.uji(); ModPlan.uji(); ModCatatan.uji(); ModKml.uji(); Logger.log('Semua modul OK'); }
+function ujiProgress(){ ModProgress.uji(); }
+function ujiPlan(){ ModPlan.uji(); }
+function ujiCatatan(){ ModCatatan.uji(); }
+function ujiKml(){ ModKml.uji(); }

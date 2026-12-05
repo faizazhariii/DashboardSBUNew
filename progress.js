@@ -197,7 +197,7 @@
     var P = PR[S.prog], r = P.rows().filter(function(x){ return P.get(x,'ID-IHLD') === pe.id; })[0] || {};
     var who = (document.getElementById('pgWho') || {}).value || ls(LS.who);
     S.busy = true; render();
-    fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({ action:'plan_set', id:pe.id, nama:P.get(r,'NAMA LOP'), oleh:who, des:des }) }).then(function(x){ return x.json(); }).then(function(j){
+    fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({ mod:'plan', action:'plan_set', id:pe.id, nama:P.get(r,'NAMA LOP'), oleh:who, des:des }) }).then(function(x){ return x.json(); }).then(function(j){
       S.busy = false;
       if(!j.ok){ setMsg('Gagal menyimpan plan: ' + (j.err || j.error || 'ditolak (deploy PlanIhldAPI versi terbaru)'), 'err'); render(); return; }
       S.ihld[pe.id] = j.des || des; Object.keys(S.ihld[pe.id]).forEach(function(k){ if(S.ihldCols.indexOf(k) < 0) S.ihldCols.push(k); });
@@ -234,7 +234,7 @@
   }
   function call(body){
     var url = api(); if(!url) return Promise.reject(new Error('URL penyimpanan belum diisi (Pengaturan)'));
-    body.pin = ls(LS.pin);
+    body.mod = 'progress'; body.pin = ls(LS.pin);
     return fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) }).then(function(r){ return r.json(); });
   }
   function loadOver(){

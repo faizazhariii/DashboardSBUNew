@@ -53,7 +53,7 @@
     if (!force && Date.now() - notesAt < CACHE_MS) return;
     var u = noteUrl(); if (!u) return;
     try {
-      var res = await fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'action=catatan&_=' + Date.now(), { cache: 'no-store' });
+      var res = await fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'mod=catatan&action=catatan&_=' + Date.now(), { cache: 'no-store' });
       var d = JSON.parse(await res.text()); if (!d.ok) throw new Error(d.error || 'ditolak');
       notes = d.notes || {}; notesAt = Date.now(); notesErr = '';
     } catch (e) { notesErr = String(e && e.message || e); }
@@ -86,7 +86,7 @@
     var k = td.getAttribute('data-k'), teks = td.querySelector('.qn-ta').value.trim();
     td.querySelectorAll('button').forEach(function(b){ b.disabled = true; }); setS('Menyimpan…');
     try {
-      var res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'catatan_put', key: k, modul: td.getAttribute('data-m'), lop: td.getAttribute('data-l'), item: td.getAttribute('data-i'), teks: teks, oleh: who }) });
+      var res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ mod: 'catatan', action: 'catatan_put', key: k, modul: td.getAttribute('data-m'), lop: td.getAttribute('data-l'), item: td.getAttribute('data-i'), teks: teks, oleh: who }) });
       var d = JSON.parse(await res.text()); if (!d.ok) throw new Error(d.error || 'ditolak');
       notes[k] = { t: teks, by: who, at: d.at || new Date().toISOString() }; notesAt = Date.now();
       td.innerHTML = noteView(k);

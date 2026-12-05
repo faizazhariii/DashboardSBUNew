@@ -106,7 +106,7 @@
     var changed = false;
     for(const kat of Object.keys(window.KML_FOLDERS||{})){
       try{
-        const r = await fetch(window.KML_API_URL + '?action=list&folder=' + window.KML_FOLDERS[kat]); const j = await r.json();
+        const r = await fetch(window.KML_API_URL + '?mod=kml&action=list&folder=' + window.KML_FOLDERS[kat]); const j = await r.json();
         if(!j.ok) continue;
         j.files.forEach(function(f){
           if(!L[kat]) L[kat] = [];

@@ -27,7 +27,7 @@
   };
 
   say('Mengambil daftar LoP…');
-  const j = await (await fetch(API + '?action=ids&gids=' + GIDS + '&pin=' + encodeURIComponent(PIN))).json();
+  const j = await (await fetch(API + '?mod=plan&action=ids&gids=' + GIDS + '&pin=' + encodeURIComponent(PIN))).json();
   if (!j.ok) { say('Gagal: ' + (j.err || j.error || JSON.stringify(j).slice(0,200))); return; }
   const done = new Set(j.done || []); let ids = j.ids.filter(i => FORCE || !done.has(i)); if (LIMIT) ids = ids.slice(0, LIMIT);
   say(ids.length + ' LoP akan diambil (' + done.size + ' sudah ada).');
@@ -36,7 +36,7 @@
   const queue = ids.slice(); const batch = [];
   const flush = async () => {
     if (!batch.length) return; const items = batch.splice(0);
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'put', pin: PIN, items }) });
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ mod: 'plan', action: 'put', pin: PIN, items }) });
     const d = await r.json(); if (!d.ok) { say('Gagal kirim: ' + d.err); stop = true; return; }
     d.hasil.forEach(h => { if (h.boq === 'OK') ok++; else kosong++; });
   };
