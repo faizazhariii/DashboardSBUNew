@@ -2,8 +2,8 @@
    Tulis ke sheet lewat Apps Script (ProgressAPI.gs). Form yang sama nanti dipakai di Mini Web. */
 (function(){
   'use strict';
-  var PROGRESS_API_URL = 'https://script.google.com/macros/s/AKfycbwtlvgn26y-e7sttIXlzBxR7Q9z5oGhrCawHpC2pI6jYaAvPrOTBDE4ksq18lMEqZZa0Q/exec';   // tempel URL /exec dari ProgressAPI.gs (atau isi lewat panel Pengaturan di halaman)
-  var PLAN_API_URL = 'https://script.google.com/macros/s/AKfycbx3OpsH2zGAVtrKHY72Y2qbL9Njv4RYUhDUqlsElIj9wgv1gwWfCyd7QhDJ5xdR70ua3w/exec';   // PlanIhldAPI (edit plan -> tab PLAN_IHLD)
+  var PROGRESS_API_URL = 'https://script.google.com/macros/s/AKfycbzZ2MGCKUfPi3PLrmpp7vtZzsZfdVKxIN8PKFC2psnXLEAGGS6ddpCLl_cU8GXafmb_/exec';   // tempel URL /exec dari ProgressAPI.gs (atau isi lewat panel Pengaturan di halaman)
+  var PLAN_API_URL = 'https://script.google.com/macros/s/AKfycbzZ2MGCKUfPi3PLrmpp7vtZzsZfdVKxIN8PKFC2psnXLEAGGS6ddpCLl_cU8GXafmb_/exec';   // PlanIhldAPI (edit plan -> tab PLAN_IHLD)
   var LS = { url:'progApiUrl', pin:'progPin', who:'progWho', planUrl:'planApiUrl' };
   var ls = function(k, v){ try{ if(v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); }catch(e){ return ''; } };
   /* nama kolom kanonik (gaya PT3) -> nama kolom di sheet HEM / OLO */
