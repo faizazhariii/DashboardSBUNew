@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         iHLD Sinkron BoQ & KML ke Dashboard
 // @namespace    dashboard.ed.reg.sumbagut
-// @version      1.0
+// @version      1.1
 // @description  Mengambil BoQ + KML LoP lewat sesi login iHLD milik pengguna dan mengirimnya ke Apps Script PlanIhldAPI. Tombol manual + otomatis 1x sehari.
 // @match        https://ihld.telkom.co.id/*
 // @grant        GM_xmlhttpRequest
@@ -15,7 +15,8 @@
 (function () {
   'use strict';
   const GROUP = 3, CONC = 3;            // LoP per kiriman, unduhan paralel
-  const K = { url: 'planihld_url', pin: 'planihld_pin', auto: 'planihld_auto', last: 'planihld_last' };
+  const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbzZ2MGCKUfPi3PLrmpp7vtZzsZfdVKxIN8PKFC2psnXLEAGGS6ddpCLl_cU8GXafmb_/exec';   // DashboardAPI (satu script untuk semua)
+  const K = { url: 'planihld_url2', pin: 'planihld_pin', auto: 'planihld_auto', last: 'planihld_last' };
   let running = false;
 
   /* ---------- UI ---------- */
@@ -31,11 +32,11 @@
 
   /* ---------- pengaturan ---------- */
   function setup() {
-    const u = prompt('URL Apps Script PlanIhldAPI (berakhiran /exec):', GM_getValue(K.url, '') || '');
+    const u = prompt('URL Apps Script PlanIhldAPI (berakhiran /exec):', GM_getValue(K.url, DEFAULT_URL) || '');
     if (u === null) return false; GM_setValue(K.url, u.trim());
     const p = prompt('PIN (kosongkan kalau tidak dipakai):', GM_getValue(K.pin, '') || '');
     if (p !== null) GM_setValue(K.pin, p.trim());
-    return !!GM_getValue(K.url, '');
+    return !!GM_getValue(K.url, DEFAULT_URL);
   }
   GM_registerMenuCommand('Atur URL & PIN PlanIhld', setup);
   GM_registerMenuCommand('Sinkron sekarang', () => run(true));
@@ -53,11 +54,11 @@
       return { v: b64(buf), html: false };
     } catch (e) { return { v: null, html: false }; }
   }
-  const api = (q) => GM_getValue(K.url, '') + q + (q.includes('?') ? '&' : '?') + 'pin=' + encodeURIComponent(GM_getValue(K.pin, ''));
+  const api = (q) => GM_getValue(K.url, DEFAULT_URL) + q + (q.includes('?') ? '&' : '?') + 'pin=' + encodeURIComponent(GM_getValue(K.pin, ''));
 
   /* ---------- sinkron ---------- */
   async function run(manual) {
-    if (running) return; if (!GM_getValue(K.url, '') && !setup()) return;
+    if (running) return; if (!GM_getValue(K.url, DEFAULT_URL) && !setup()) return;
     if (/Verifikasi OTP|Masuk|Login/i.test(document.title) && !/Selamat Datang|iHLD -/.test(document.title)) { if (manual) say('Login iHLD dulu (OTP), lalu klik lagi.'); return; }
     running = true; btn.disabled = true; btn.style.opacity = .6;
     try {
@@ -69,7 +70,7 @@
       let n = 0, ok = 0, kosong = 0, htmlHit = 0, stop = false; const q = ids.slice(), batch = [];
       const flush = async () => {
         if (!batch.length) return; const items = batch.splice(0);
-        const rr = await gm({ method: 'POST', url: GM_getValue(K.url, ''), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, data: JSON.stringify({ mod: 'plan', action: 'put', pin: GM_getValue(K.pin, ''), items }) });
+        const rr = await gm({ method: 'POST', url: GM_getValue(K.url, DEFAULT_URL), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, data: JSON.stringify({ mod: 'plan', action: 'put', pin: GM_getValue(K.pin, ''), items }) });
         const d = JSON.parse(rr.responseText); if (!d.ok) { stop = true; throw new Error(d.err || d.error || 'gagal kirim'); }
         d.hasil.forEach((h) => (h.boq === 'OK' ? ok++ : kosong++));
       };
@@ -93,7 +94,7 @@
 
   /* otomatis 1x sehari, hanya kalau halaman sudah login (bukan halaman OTP) */
   setTimeout(() => {
-    if (!GM_getValue(K.auto, true) || !GM_getValue(K.url, '')) return;
+    if (!GM_getValue(K.auto, true) || !GM_getValue(K.url, DEFAULT_URL)) return;
     if (GM_getValue(K.last, '') === new Date().toDateString()) return;
     if (!/iHLD/.test(document.title) || /OTP/i.test(document.title)) return;
     run(false);
