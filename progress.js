@@ -150,13 +150,13 @@
     if(!ok) return head + '<div class="pg-lock">Update hanya bisa diisi untuk LoP tahap <b>Instalasi</b> atau <b>Finish Instalasi</b>. Status LoP ini: '+esc(strip(st)||'—')+'.</div>';
     var planNote = fromIhld ? '' : (S.planState[S.prog] === 'loading' ? 'memuat plan…' : (S.prog === 'TA' || S.prog === 'FH' ? (plan ? '' : 'plan material tidak ditemukan untuk LoP ini') : 'plan material belum tersedia untuk ' + PR[S.prog].label));
     var planSrc = fromIhld ? 'Plan dari desain iHLD' + (S.ihldDate[S.sel] ? ' (BoQ diambil ' + S.ihldDate[S.sel] + ')' : '') : '';
+    if(S.pe && S.pe.id === S.sel) return head + peHtml();
     var rows = mats().map(function(m){
       var pl = plan ? num(plan[m.k]) : 0, tot = num(ak[m.k]), pct = pl ? Math.min(100, Math.round(tot / pl * 100)) : null;
       if(plan && !pl && !tot) return '';   // material yang tidak ada di plan disembunyikan
       return '<tr><td>'+m.h+' <span style="color:#8a94a3">('+m.u+')</span>'+(pct !== null ? '<div class="pg-bar"><i style="width:'+pct+'%"></i></div>' : '')+'</td><td>'+fmt(pl)+'</td><td>'+fmt(tot)+(pct !== null ? ' <span style="color:#5b6675">('+pct+'%)</span>' : '')+'</td><td><input type="number" step="any" id="pgM_'+m.k+'" placeholder="0"></td></tr>'; }).join('');
     return head +
-      (S.pe && S.pe.id === S.sel ? peHtml(P.get(r,'NAMA LOP')) : '') +
-      '<div style="display:'+(S.pe && S.pe.id === S.sel ? 'none' : 'block')+'"><label style="display:flex;align-items:center;gap:8px;">Progres material <button type="button" class="pg-cfg" id="pgPlanEdit" style="margin-left:auto;">Edit plan</button></label>' + (planNote ? '<div style="font-size:11px;color:#9a6200;">'+planNote+'</div>' : '') + (planSrc ? '<div style="font-size:11px;color:#1f7a45;">'+esc(planSrc)+'</div>' : '') +
+      '<div><label style="display:flex;align-items:center;gap:8px;">Progres material <button type="button" class="pg-cfg" id="pgPlanEdit" style="margin-left:auto;">Edit plan</button></label>' + (planNote ? '<div style="font-size:11px;color:#9a6200;">'+planNote+'</div>' : '') + (planSrc ? '<div style="font-size:11px;color:#1f7a45;">'+esc(planSrc)+'</div>' : '') +
       '<table class="pg-mat"><thead><tr><th>Material</th><th>Plan</th><th>Terpasang</th><th>+ Hari ini</th></tr></thead><tbody>'+(rows || '<tr><td colspan="4" style="text-align:center;color:#5b6675;">Tidak ada material di plan.</td></tr>')+'</tbody></table>' +
       '</div>' +
       '<div class="pg-row2"><div><label>Pengupdate</label><input id="pgWho" value="'+esc(ls(LS.who))+'" placeholder="nama"></div><div></div></div>' +
@@ -172,22 +172,25 @@
     S.pe = { id:S.sel, vals:v, order:Object.keys(v) };
   }
   function pePull(){ if(!S.pe) return; S.pe.order.forEach(function(k, i){ var e = document.getElementById('pgPE_' + i); if(e){ var n = parseFloat(e.value); S.pe.vals[k] = isNaN(n) ? 0 : n; } }); }
-  function peHtml(nama){
+  function peHtml(){
     var pe = S.pe, rows = pe.order.map(function(k, i){
-      return '<tr><td>'+esc(k)+' <span style="color:#8a94a3">('+unitOf(k)+')</span></td><td><input type="number" step="any" min="0" id="pgPE_'+i+'" value="'+esc(pe.vals[k])+'"></td><td style="width:28px;text-align:center;"><button type="button" class="pg-cfg" data-pedel="'+i+'" title="Hapus material ini" style="padding:2px 8px;">×</button></td></tr>'; }).join('');
-    var dl = '<datalist id="pgPEList">' + (S.ihldCols || []).filter(function(c){ return pe.order.indexOf(c) < 0; }).map(function(c){ return '<option value="'+esc(c)+'">'; }).join('') + '</datalist>';
-    return '<div class="pg-pe"><label>Edit plan material <span style="font-weight:400;color:#5b6675;">(tersimpan ke sheet PLAN_IHLD)</span></label>' +
-      '<table class="pg-mat"><thead><tr><th>Material / designator</th><th>Plan</th><th></th></tr></thead><tbody>'+(rows || '<tr><td colspan="3" style="text-align:center;color:#5b6675;">Belum ada plan. Tambahkan material di bawah.</td></tr>')+'</tbody></table>' +
-      '<div style="display:flex;gap:6px;margin-top:8px;"><input id="pgPEName" list="pgPEList" placeholder="tambah material, mis. AC-OF-SM-ADSS-12D" style="flex:1;padding:6px;">'+dl+'<button type="button" class="pg-cfg" id="pgPEAdd">+ Tambah</button></div>' +
-      '<div style="font-size:11px;color:#5b6675;margin-top:6px;">Plan yang diedit di sini <b>tidak ditimpa</b> oleh sinkron BoQ iHLD berikutnya.</div>' +
-      '<div style="display:flex;gap:8px;margin-top:10px;"><button type="button" class="download-btn" id="pgPESave" style="margin-top:0;background:#0a2342;color:#fff;">'+(S.busy?'Menyimpan…':'Simpan plan')+'</button><button type="button" class="download-btn" id="pgPECancel" style="margin-top:0;">Batal</button></div></div>';
+      return '<tr><td>'+esc(k)+' <span style="color:#8a94a3">('+unitOf(k)+')</span></td><td style="width:110px;"><input type="number" step="any" min="0" id="pgPE_'+i+'" value="'+esc(pe.vals[k])+'"></td><td style="width:34px;text-align:center;"><button type="button" class="pg-cfg" data-pedel="'+i+'" title="Hapus" style="padding:2px 9px;">×</button></td></tr>'; }).join('');
+    var cand = (S.ihldCols || []).filter(function(c){ return pe.order.indexOf(c) < 0; }), grp = { ODP:[], TIANG:[], KABEL:[] };
+    cand.forEach(function(c){ var k = katOf(c); if(grp[k]) grp[k].push(c); });
+    var opts = Object.keys(grp).filter(function(g){ return grp[g].length; }).map(function(g){ return '<optgroup label="'+g+'">'+grp[g].map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join('')+'</optgroup>'; }).join('');
+    return '<div class="pg-pe"><label>Edit plan material</label>' +
+      '<table class="pg-mat"><thead><tr><th>Material</th><th>Plan</th><th></th></tr></thead><tbody>'+(rows || '<tr><td colspan="3" style="text-align:center;color:#5b6675;">Belum ada plan. Tambah material di bawah.</td></tr>')+'</tbody></table>' +
+      '<select id="pgPEAdd" style="width:100%;margin-top:8px;padding:8px;border:1px solid #cfd6e0;border-radius:8px;background:#fff;"><option value="">+ Tambah material…</option>'+opts+'</select>' +
+      '<div style="display:flex;gap:8px;margin-top:10px;"><button type="button" class="download-btn" id="pgPESave" style="margin-top:0;background:#0a2342;color:#fff;">'+(S.busy?'Menyimpan…':'Simpan plan')+'</button><button type="button" class="download-btn" id="pgPECancel" style="margin-top:0;">Batal</button></div>' +
+      (S.msg ? '<div class="pg-msg '+S.msgCls+'">'+esc(S.msg)+'</div>' : '') +
+      '<div style="font-size:11px;color:#8a94a3;margin-top:8px;">Tersimpan di sheet PLAN_IHLD dan tidak ditimpa sinkron iHLD.</div></div>';
   }
   function peBind(){
     var $ = function(id){ return document.getElementById(id); };
     if($('pgPlanEdit')) $('pgPlanEdit').onclick = function(){ peOpen(); S.msg = ''; render(); };
     if(!S.pe) return;
     if($('pgPECancel')) $('pgPECancel').onclick = function(){ S.pe = null; render(); };
-    if($('pgPEAdd')) $('pgPEAdd').onclick = function(){ pePull(); var n = (($('pgPEName') || {}).value || '').trim().toUpperCase().replace(/\s+/g, ' '); if(!n) return; if(S.pe.order.indexOf(n) < 0){ S.pe.order.push(n); S.pe.vals[n] = 0; } render(); var e = $('pgPE_' + (S.pe.order.length - 1)); if(e) e.focus(); };
+    if($('pgPEAdd')) $('pgPEAdd').onchange = function(){ var n = this.value; if(!n) return; pePull(); if(S.pe.order.indexOf(n) < 0){ S.pe.order.push(n); S.pe.vals[n] = 0; } render(); var e = $('pgPE_' + (S.pe.order.length - 1)); if(e) e.focus(); };
     document.querySelectorAll('[data-pedel]').forEach(function(b){ b.onclick = function(){ pePull(); var k = S.pe.order[+b.dataset.pedel]; S.pe.order.splice(+b.dataset.pedel, 1); delete S.pe.vals[k]; render(); }; });
     if($('pgPESave')) $('pgPESave').onclick = peSave;
   }
