@@ -42,6 +42,86 @@
     }
     throw last || new Error('Gagal memuat');
   }
+
+  /* ---------- Catatan per baris (tersimpan ke Google Sheet via CatatanQeAPI.gs) ---------- */
+  var NOTE_API_URL = '';   // tempel URL /exec dari CatatanQeAPI.gs (atau isi lewat tombol pensil pertama kali)
+  var NLS = { url: 'qeNoteUrl', pin: 'qeNotePin', who: 'progWho' };
+  var nls = function(k, v){ try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } };
+  var notes = {}, notesAt = 0, notesErr = '';
+  function noteUrl(){ return (nls(NLS.url) || NOTE_API_URL || '').trim(); }
+  async function notesLoad(force){
+    if (!force && Date.now() - notesAt < CACHE_MS) return;
+    var u = noteUrl(); if (!u) return;
+    try {
+      var res = await fetch(u + (u.indexOf('?') < 0 ? '?' : '&') + 'action=list&_=' + Date.now(), { cache: 'no-store' });
+      var d = JSON.parse(await res.text()); if (!d.ok) throw new Error(d.error || 'ditolak');
+      notes = d.notes || {}; notesAt = Date.now(); notesErr = '';
+    } catch (e) { notesErr = String(e && e.message || e); }
+  }
+  function noteKey(modul, lop, item){ return [modul, lop, item || ''].join('|'); }
+  function noteTime(iso){ try { return new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  function noteView(key){
+    var n = notes[key];
+    return '<div class="qn-view"><div class="qn-t">' + (n && n.t ? esc(n.t) : '<span class="qn-empty">Belum ada catatan</span>') + '</div>' +
+      (n && n.t ? '<div class="qn-m">' + esc(n.by || '') + (n.at ? ' · ' + esc(noteTime(n.at)) : '') + '</div>' : '') + '</div>' +
+      '<button type="button" class="qn-b" title="Tulis / ubah catatan" aria-label="Ubah catatan"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>';
+  }
+  function noteCell(modul, lop, item){
+    var k = noteKey(modul, lop, item);
+    return '<td class="qn-cell" data-k="' + esc(k) + '" data-m="' + esc(modul) + '" data-l="' + esc(lop) + '" data-i="' + esc(item || '') + '">' + noteView(k) + '</td>';
+  }
+  function noteEdit(td){
+    var k = td.getAttribute('data-k'), cur = (notes[k] && notes[k].t) || '';
+    var needCfg = !noteUrl();
+    td.innerHTML =
+      (needCfg ? '<input class="qn-in qn-url" placeholder="URL Apps Script CatatanQeAPI (/exec)" value="' + esc(nls(NLS.url)) + '"><input class="qn-in qn-pin" type="password" placeholder="PIN" value="' + esc(nls(NLS.pin)) + '">' : '') +
+      '<textarea class="qn-ta" rows="3" maxlength="2000" placeholder="Tulis catatan…">' + esc(cur) + '</textarea>' +
+      '<input class="qn-in qn-who" placeholder="Nama pengupdate" value="' + esc(nls(NLS.who)) + '">' +
+      '<div class="qn-act"><button type="button" class="qn-save">Simpan</button><button type="button" class="qn-cancel">Batal</button><span class="qn-st"></span></div>';
+    var ta = td.querySelector('.qn-ta'); if (ta) ta.focus();
+  }
+  async function noteSave(td){
+    var st = td.querySelector('.qn-st'), setS = function(t, bad){ st.textContent = t; st.style.color = bad ? '#c8102e' : '#167A4B'; };
+    var urlIn = td.querySelector('.qn-url'), pinIn = td.querySelector('.qn-pin');
+    if (urlIn){ nls(NLS.url, urlIn.value.trim()); nls(NLS.pin, pinIn.value); }
+    var u = noteUrl(); if (!u){ setS('Isi URL dulu', true); return; }
+    var who = td.querySelector('.qn-who').value.trim(); if (!who){ setS('Isi nama dulu', true); return; }
+    nls(NLS.who, who);
+    var k = td.getAttribute('data-k'), teks = td.querySelector('.qn-ta').value.trim();
+    td.querySelectorAll('button').forEach(function(b){ b.disabled = true; }); setS('Menyimpan…');
+    try {
+      var res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'put', pin: nls(NLS.pin), key: k, modul: td.getAttribute('data-m'), lop: td.getAttribute('data-l'), item: td.getAttribute('data-i'), teks: teks, oleh: who }) });
+      var d = JSON.parse(await res.text()); if (!d.ok) throw new Error(d.error || 'ditolak');
+      notes[k] = { t: teks, by: who, at: d.at || new Date().toISOString() }; notesAt = Date.now();
+      td.innerHTML = noteView(k);
+    } catch (e) {
+      td.querySelectorAll('button').forEach(function(b){ b.disabled = false; });
+      setS('Gagal: ' + String(e && e.message || e).slice(0, 80), true);
+    }
+  }
+  document.addEventListener('click', function(ev){
+    var t = ev.target; if (!t || !t.closest) return;
+    var td = t.closest('.qn-cell'); if (!td) return;
+    ev.stopPropagation();
+    if (t.closest('.qn-b')) noteEdit(td);
+    else if (t.closest('.qn-cancel')) td.innerHTML = noteView(td.getAttribute('data-k'));
+    else if (t.closest('.qn-save')) noteSave(td);
+  }, true);
+  (function(){
+    var st = document.createElement('style');
+    st.textContent = '.qn-cell{min-width:230px;max-width:340px;position:relative;vertical-align:top;text-align:left!important;padding-right:34px!important;}' +
+      '.qn-t{font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-word;color:var(--text,#1c2b3a);}.qn-empty{color:var(--text-dim,#8a97a8);font-style:italic;}' +
+      '.qn-m{font-size:10.5px;color:var(--text-dim,#8a97a8);margin-top:3px;}' +
+      '.qn-b{display:flex;align-items:center;justify-content:center;padding:0;position:absolute;top:6px;right:6px;border:1px solid var(--line,#dde4ee);background:#fff;border-radius:6px;width:24px;height:24px;cursor:pointer;font-size:13px;line-height:1;color:#16406F;}.qn-b:hover{background:#eef3fa;}' +
+      '.qn-ta,.qn-in{width:100%;box-sizing:border-box;border:1px solid var(--line,#cfd8e5);border-radius:6px;padding:6px 8px;font:inherit;font-size:12px;margin-bottom:5px;}' +
+      '.qn-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}.qn-act button{border:0;border-radius:6px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;}' +
+      '.qn-save{background:#16406F;color:#fff;}.qn-cancel{background:#e8eef6;color:#16406F;}.qn-st{font-size:11px;}' +
+      '.ds-pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;}' +
+      '.ds-lop{font-weight:600;line-height:1.35;}.ds-sub{font-size:11px;color:var(--text-dim,#8a97a8);font-weight:400;}' +
+      '.ds-tbl td,.ds-tbl th{vertical-align:top;}.ds-tbl td.l,.ds-tbl th.l{text-align:left;}';
+    document.head.appendChild(st);
+  })();
+
   function kpiHtml(list){
     return list.map(function(k){
       return '<div class="kpi"><div class="accent" style="background:' + k[2] + '"></div><p class="kpi-label">' + esc(k[0]) + '</p>' +
@@ -149,7 +229,7 @@
     var body = $('lpBody');
     if (force || !lp.loadedAt) body.innerHTML = '<div class="state-msg">Memuat data Lubuk Pakam…</div>';
     try {
-      var r = await Promise.all([api('lpStructure'), api('lpTimeline'), api('lpUpdates', '&limit=15')]);
+      var r = await Promise.all([api('lpStructure'), api('lpTimeline'), api('lpUpdates', '&limit=15'), notesLoad(force)]);
       lpBuild(r[0], r[1], r[2].updates);
       lpRender();
     } catch (e) { errBox(body, e); }
@@ -200,7 +280,7 @@
       '<p class="section-title" style="margin:22px 0 4px;font-size:15px;">Detail Item</p>' +
       '<div class="filters"><input type="text" id="lpSearch" placeholder="Cari jalan / item…"><select id="lpFJalan" class="period-select">' + jalanOpts + '</select>' +
         '<select id="lpFStatus" class="period-select"><option value="">Semua Status</option><option value="done">Selesai</option><option value="run">Berjalan</option><option value="zero">Belum mulai</option></select><span class="count" id="lpCount"></span></div>' +
-      '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table"><thead><tr><th>Jalan</th><th>Item</th><th>Satuan</th><th>Plan</th><th>Aktual</th><th>Progress</th><th>Mulai</th><th>Selesai</th><th>Target</th></tr></thead><tbody id="lpItemBody"></tbody></table></div>' +
+      '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table"><thead><tr><th>Jalan</th><th>Item</th><th>Satuan</th><th>Plan</th><th>Aktual</th><th>Progress</th><th>Mulai</th><th>Selesai</th><th>Target</th><th>Catatan</th></tr></thead><tbody id="lpItemBody"></tbody></table></div>' +
       '<p class="section-title" style="margin:22px 0 4px;font-size:15px;">Update Terakhir dari Mini Web</p>' +
       '<div class="table-card" style="overflow-x:auto;">' + updatesTable(lp.updates, 'Jalan') + '</div>';
 
@@ -236,8 +316,8 @@
     $('lpItemBody').innerHTML = rows.map(function(i){
       var p = pct(i.p);
       return '<tr><td class="name">' + esc(i.jalan) + '</td><td>' + esc(i.label) + '</td><td>' + esc(i.unit) + '</td><td>' + nf(i.plan) + '</td><td>' + nf(i.akt) + '</td>' +
-        '<td>' + bar(p, colorFor(p)) + '</td><td>' + esc(i.start || '—') + '</td><td>' + esc(i.end || '—') + '</td><td>' + (i.target === null ? '—' : pct(i.target) + '%') + '</td></tr>';
-    }).join('') || '<tr><td colspan="9" style="text-align:center;padding:30px;">Tidak ada data yang cocok.</td></tr>';
+        '<td>' + bar(p, colorFor(p)) + '</td><td>' + esc(i.start || '—') + '</td><td>' + esc(i.end || '—') + '</td><td>' + (i.target === null ? '—' : pct(i.target) + '%') + '</td>' + noteCell('LP', i.jalan, i.label) + '</tr>';
+    }).join('') || '<tr><td colspan="10" style="text-align:center;padding:30px;">Tidak ada data yang cocok.</td></tr>';
   }
   function lpDownload(){
     var q = function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
@@ -313,7 +393,7 @@
     var body = $('brtBody');
     if (force || !brt.loadedAt) body.innerHTML = '<div class="state-msg">Memuat data BRT Medan…</div>';
     try {
-      var r = await Promise.all([api('brtStructure'), api('brtTimeline'), api('brtUpdates', '&limit=15')]);
+      var r = await Promise.all([api('brtStructure'), api('brtTimeline'), api('brtUpdates', '&limit=15'), notesLoad(force)]);
       brtBuild(r[0], r[1], r[2].updates);
       brtRender();
     } catch (e) { errBox(body, e); }
@@ -364,7 +444,7 @@
       '<p class="section-title" style="margin:22px 0 4px;font-size:15px;">Detail Item</p>' +
       '<div class="filters"><input type="text" id="brtSearch" placeholder="Cari segmen / item…"><select id="brtFJalan" class="period-select">' + jalanOpts + '</select>' +
         '<select id="brtFStatus" class="period-select"><option value="">Semua Status</option><option value="done">Selesai</option><option value="run">Berjalan</option><option value="zero">Belum mulai</option></select><span class="count" id="brtCount"></span></div>' +
-      '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table"><thead><tr><th>Segmen</th><th>Item</th><th>Satuan</th><th>Plan</th><th>Aktual</th><th>Progress</th><th>Mulai</th><th>Selesai</th><th>Target</th></tr></thead><tbody id="brtItemBody"></tbody></table></div>' +
+      '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table"><thead><tr><th>Segmen</th><th>Item</th><th>Satuan</th><th>Plan</th><th>Aktual</th><th>Progress</th><th>Mulai</th><th>Selesai</th><th>Target</th><th>Catatan</th></tr></thead><tbody id="brtItemBody"></tbody></table></div>' +
       '<p class="section-title" style="margin:22px 0 4px;font-size:15px;">Update Terakhir dari Mini Web</p>' +
       '<div class="table-card" style="overflow-x:auto;">' + updatesTable(brt.updates, 'Segmen') + '</div>';
 
@@ -400,8 +480,8 @@
     $('brtItemBody').innerHTML = rows.map(function(i){
       var p = pct(i.p);
       return '<tr><td class="name">' + esc(i.jalan) + '</td><td>' + esc(i.label) + '</td><td>' + esc(i.unit) + '</td><td>' + nf(i.plan) + '</td><td>' + nf(i.akt) + '</td>' +
-        '<td>' + bar(p, colorFor(p)) + '</td><td>' + esc(i.start || '—') + '</td><td>' + esc(i.end || '—') + '</td><td>' + (i.target === null ? '—' : pct(i.target) + '%') + '</td></tr>';
-    }).join('') || '<tr><td colspan="9" style="text-align:center;padding:30px;">Tidak ada data yang cocok.</td></tr>';
+        '<td>' + bar(p, colorFor(p)) + '</td><td>' + esc(i.start || '—') + '</td><td>' + esc(i.end || '—') + '</td><td>' + (i.target === null ? '—' : pct(i.target) + '%') + '</td>' + noteCell('BRT', i.jalan, i.label) + '</tr>';
+    }).join('') || '<tr><td colspan="10" style="text-align:center;padding:30px;">Tidak ada data yang cocok.</td></tr>';
   }
   function brtDownload(){
     var q = function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
@@ -448,7 +528,7 @@
     var body = $('dsBody');
     if (force || !ds.loadedAt) body.innerHTML = '<div class="state-msg">Memuat data Dusem…</div>';
     try {
-      var r = await Promise.all([api('dsStructure'), api('dsUpdates', '&limit=15')]);
+      var r = await Promise.all([api('dsStructure'), api('dsUpdates', '&limit=15'), notesLoad(force)]);
       ds.lops = r[0].lops || []; ds.updates = r[1].updates || []; ds.loadedAt = new Date();
       dsRender();
     } catch (e) { errBox(body, e); }
@@ -476,16 +556,16 @@
 
     $('dsBody').innerHTML =
       '<div class="kpi-row">' + kpiHtml(kpis) + '</div>' +
-      '<div style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">' +
-        '<div class="chart-card"><h3>Status LOP</h3><div class="canvas-wrap" style="height:270px;"><canvas id="dsChartStatus"></canvas></div></div>' +
-        '<div class="chart-card"><h3>Progres Material per LOP (%)</h3><div class="canvas-wrap" style="height:270px;"><canvas id="dsChartLop"></canvas></div></div>' +
+      '<div style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:stretch;">' +
+        '<div class="chart-card" style="max-width:100%;"><h3>Status LOP</h3><div class="canvas-wrap" style="height:' + Math.max(240, 40 + L.filter(function(l){ return l.items.length; }).length * 26) + 'px;"><canvas id="dsChartStatus"></canvas></div></div>' +
+        '<div class="chart-card" style="grid-column:span 2;min-width:0;"><h3>Progres Material per LOP (%)</h3><div class="canvas-wrap" style="height:' + Math.max(240, 40 + L.filter(function(l){ return l.items.length; }).length * 26) + 'px;"><canvas id="dsChartLop"></canvas></div></div>' +
       '</div>' +
       '<p class="section-title" style="margin:22px 0 4px;font-size:15px;">Rekap per LOP <span style="font-weight:400;font-size:12px;color:var(--text-dim);">(klik baris untuk detail)</span></p>' +
       '<div class="filters"><input type="text" id="dsSearch" placeholder="Cari nama LOP / detail…">' +
         '<select id="dsFStatus" class="period-select"><option value="">Semua Status</option>' + sts.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '</select>' +
         '<select id="dsFSto" class="period-select"><option value="">Semua STO</option>' + stoList.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '</select>' +
         '<span class="count" id="dsCount"></span></div>' +
-      '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table"><thead><tr><th>Nama LOP</th><th>STO</th><th>Status</th><th>Progres Material</th><th>Nilai</th><th>Detail Progress</th></tr></thead><tbody id="dsTableBody"></tbody></table></div>' +
+      '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table ds-tbl"><thead><tr><th class="l">Nama LOP</th><th>STO</th><th>Status</th><th>Progres Material</th><th>Nilai</th><th class="l">Detail Progress Terakhir</th><th class="l">Catatan</th></tr></thead><tbody id="dsTableBody"></tbody></table></div>' +
       '<p class="section-title" style="margin:22px 0 4px;font-size:15px;">Rekap per Material (seluruh LOP)</p>' +
       '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table"><thead><tr><th>Material</th><th>Satuan</th><th>Kebutuhan</th><th>Terpasang</th><th>Progres</th><th>LOP</th></tr></thead><tbody>' + dsMaterialRows() + '</tbody></table></div>' +
       '<p class="section-title" style="margin:22px 0 4px;font-size:15px;">Update Terakhir dari Mini Web</p>' +
@@ -539,16 +619,17 @@
     rows.forEach(function(l){
       var p = dsPct(l), pp = p === null ? null : pct(p), open = !!dsOpen[l.row];
       var first = (String(l.detail || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean)[0]) || '—';
-      html += '<tr class="ds-row" data-row="' + l.row + '" style="cursor:pointer;"><td class="name">' + (open ? '▾ ' : '▸ ') + esc(l.nama) + '</td><td>' + esc(l.sto) + '</td>' +
-        '<td><span style="font-weight:700;color:' + dsColor(l.status) + ';">' + esc(l.status || '—') + '</span></td>' +
-        '<td>' + (pp === null ? '<span style="color:var(--text-dim);font-size:12px;">hanya jasa</span>' : bar(pp, colorFor(pp))) + '</td>' +
-        '<td>' + rp(l.nilai) + '</td><td style="min-width:260px;max-width:380px;font-size:11.5px;color:var(--text-dim);">' + esc(first) + '</td></tr>';
+      var pillBg = { '#167A4B': '#e3f4ea', '#2b6cb0': '#e4eefa', '#d69e2e': '#fbf1da', '#e07b39': '#fdebdd' }[dsColor(l.status)] || '#eef1f5';
+      html += '<tr class="ds-row" data-row="' + l.row + '" style="cursor:pointer;"><td class="name l"><div class="ds-lop">' + (open ? '▾ ' : '▸ ') + esc(l.nama) + '</div></td><td>' + esc(l.sto) + '</td>' +
+        '<td><span class="ds-pill" style="color:' + dsColor(l.status) + ';background:' + pillBg + ';">' + esc(l.status || '—') + '</span></td>' +
+        '<td style="min-width:150px;">' + (pp === null ? '<span style="color:var(--text-dim);font-size:12px;">hanya jasa</span>' : bar(pp, colorFor(pp))) + '</td>' +
+        '<td style="white-space:nowrap;">' + rp(l.nilai) + '</td><td class="l" style="min-width:240px;max-width:360px;font-size:12px;line-height:1.45;color:var(--text-dim);white-space:normal;">' + esc(first) + '</td>' + noteCell('DUSEM', l.nama, '') + '</tr>';
       if (open){
         var mats = l.items.map(function(it){
           var q = pct(clamp01(it.aktual / it.plan));
           return '<tr><td>' + esc(it.des) + '</td><td>' + nf(it.aktual) + ' / ' + nf(it.plan) + ' ' + esc(it.unit) + '</td><td>' + bar(q, colorFor(q)) + '</td></tr>';
         }).join('') || '<tr><td colspan="3" style="color:var(--text-dim);">Belum ada kebutuhan material.</td></tr>';
-        html += '<tr><td colspan="6" style="background:var(--panel-2,#f4f7fb);padding:14px 18px;">' +
+        html += '<tr><td colspan="7" style="background:var(--panel-2,#f4f7fb);padding:14px 18px;">' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;">' +
             '<div><div style="font-weight:700;margin-bottom:6px;">Progres Material</div><table class="mbb-report-table"><thead><tr><th>Material</th><th>Terpasang / Kebutuhan</th><th>Progres</th></tr></thead><tbody>' + mats + '</tbody></table></div>' +
             '<div><div style="font-weight:700;margin-bottom:6px;">Riwayat Detail Progress</div><div style="font-size:12px;line-height:1.5;max-height:300px;overflow-y:auto;">' + dsLogHtml(l.detail) + '</div></div>' +
@@ -556,7 +637,7 @@
       }
     });
     var tb = $('dsTableBody');
-    tb.innerHTML = html || '<tr><td colspan="6" style="text-align:center;padding:30px;">Tidak ada data yang cocok.</td></tr>';
+    tb.innerHTML = html || '<tr><td colspan="7" style="text-align:center;padding:30px;">Tidak ada data yang cocok.</td></tr>';
     Array.prototype.forEach.call(tb.querySelectorAll('.ds-row'), function(tr){
       tr.onclick = function(){ var k = tr.getAttribute('data-row'); dsOpen[k] = !dsOpen[k]; dsRenderTable(); };
     });
