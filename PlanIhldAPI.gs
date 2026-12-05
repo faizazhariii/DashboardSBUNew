@@ -72,8 +72,10 @@ function parseBoq_(ssXml, sheetXml){
     if(r <= hdr + 1) return; const row = rows[r], des = row[2], vol = row[volCol];
     if(typeof des !== 'string' || typeof vol !== 'number' || !(vol > 0)) return;
     const mat = Number(row[volCol + 1]) || 0, jasa = Number(row[volCol + 2]) || 0; tm += mat; tj += jasa;
-    const ura = String(row[3] || '').trim(), kat = kategori_(des, ura); if(!kat) return;
-    items.push({ kat: kat, des: des.trim(), uraian: ura, satuan: String(row[4] || '').trim(), vol: vol, mat: mat, jasa: jasa });
+    /* BoQ OLO/HEM (amandemen kontrak) berkode M-xxx (material) dan J-xxx (jasa) dengan volume sama: hitung M- saja, buang awalan. */
+    let dn = des.trim(); if(/^J-/i.test(dn)) return; dn = dn.replace(/^M-/i, '');
+    const ura = String(row[3] || '').trim(), kat = kategori_(dn, ura); if(!kat) return;
+    items.push({ kat: kat, des: dn, uraian: ura, satuan: String(row[4] || '').trim(), vol: vol, mat: mat, jasa: jasa });
   });
   return { nama: nama, items: items, totalMat: tm, totalJasa: tj };
 }
