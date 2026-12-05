@@ -11,8 +11,8 @@
   var PR = {
     TA:  { label:'PT3 TA', rows:function(){ return typeof pt3Rows !== 'undefined' ? pt3Rows : []; }, get:function(r,n){ return pt3Get(r,n); }, open:null, dash:'pt3Dashboard' },
     FH:  { label:'PT3 FH', rows:function(){ return typeof pt3fhRows !== 'undefined' ? pt3fhRows : []; }, get:function(r,n){ return pt3fhGet(r,n); }, open:null },
-    HEM: { label:'HEM', rows:function(){ return typeof hemRows !== 'undefined' ? hemRows : []; }, get:function(r,n){ var m = MAP_HEM[n]; return m ? hemGet(r, m) : ''; }, open:null, hidden:true },
-    OLO: { label:'OLO', rows:function(){ return typeof oloRows !== 'undefined' ? oloRows : []; }, get:function(r,n){ var m = MAP_OLO[n]; return m ? oloGet(r, m) : ''; }, open:null, hidden:true },
+    HEM: { label:'HEM', rows:function(){ return typeof hemRows !== 'undefined' ? hemRows : []; }, get:function(r,n){ var m = MAP_HEM[n]; return m ? hemGet(r, m) : ''; }, open:null },
+    OLO: { label:'OLO', rows:function(){ return typeof oloRows !== 'undefined' ? oloRows : []; }, get:function(r,n){ var m = MAP_OLO[n]; return m ? oloGet(r, m) : ''; }, open:null },
     MAI: { label:'MAI',    rows:function(){ return typeof pt3maiRows !== 'undefined' ? pt3maiRows : []; }, get:function(r,n){ return pt3maiGet(r,n); }, open:function(){ if(window.pt3maiOpen) window.pt3maiOpen(); } }
   };
   var MAT = [
