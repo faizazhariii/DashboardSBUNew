@@ -3,14 +3,13 @@
  * ---------------------------------------------------------------
  *  - Tab CATATAN_QE  : 1 baris per item (kunci unik). Catatan terbaru menimpa yang lama.
  *  - Tab LOG_CATATAN_QE : riwayat semua perubahan (hanya tambah baris).
- *  - Membaca catatan (action=list) tidak perlu PIN. Menyimpan (POST) wajib PIN bila Script Property PIN diisi.
+ *  - Tanpa PIN: siapa pun yang membuka dashboard bisa membaca dan menulis catatan.
  *
  * CARA PASANG
  * 1. script.google.com -> New project (standalone) -> tempel file ini.
- * 2. Project Settings > Script properties > tambah  PIN = <angka/kata bebas>.
- * 3. Run "uji" sekali (izinkan akses Sheets).
- * 4. Deploy > New deployment > Web app: Execute as = Me, Who has access = Anyone. Salin URL /exec.
- * 5. Di dashboard, klik tombol ✎ pada kolom Catatan, tempel URL + PIN (disimpan di browser) — atau kirim URL ke Claude agar ditanam di kode.
+ * 2. Run "uji" sekali (izinkan akses Sheets).
+ * 3. Deploy > New deployment > Web app: Execute as = Me, Who has access = Anyone. Salin URL /exec.
+ * 4. Di dashboard, klik pensil pada kolom Catatan, tempel URL (disimpan di browser) — atau kirim URL ke Claude agar ditanam di kode.
  * ---------------------------------------------------------------
  */
 const SS_ID = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';   // spreadsheet utama
@@ -61,8 +60,6 @@ function doGet(e){
 function doPost(e){
   try{
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const pin = PropertiesService.getScriptProperties().getProperty('PIN');
-    if(pin && String(p.pin) !== String(pin)) return json_({ ok: false, error: 'PIN salah' });
     if(p.action === 'put') return json_(simpan_(p));
     return json_({ ok: false, error: 'action tidak dikenal' });
   }catch(err){ return json_({ ok: false, error: String(err && err.message || err) }); }

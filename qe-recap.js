@@ -45,7 +45,7 @@
 
   /* ---------- Catatan per baris (tersimpan ke Google Sheet via CatatanQeAPI.gs) ---------- */
   var NOTE_API_URL = '';   // tempel URL /exec dari CatatanQeAPI.gs (atau isi lewat tombol pensil pertama kali)
-  var NLS = { url: 'qeNoteUrl', pin: 'qeNotePin', who: 'progWho' };
+  var NLS = { url: 'qeNoteUrl', who: 'progWho' };
   var nls = function(k, v){ try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } };
   var notes = {}, notesAt = 0, notesErr = '';
   function noteUrl(){ return (nls(NLS.url) || NOTE_API_URL || '').trim(); }
@@ -74,7 +74,7 @@
     var k = td.getAttribute('data-k'), cur = (notes[k] && notes[k].t) || '';
     var needCfg = !noteUrl();
     td.innerHTML =
-      (needCfg ? '<input class="qn-in qn-url" placeholder="URL Apps Script CatatanQeAPI (/exec)" value="' + esc(nls(NLS.url)) + '"><input class="qn-in qn-pin" type="password" placeholder="PIN" value="' + esc(nls(NLS.pin)) + '">' : '') +
+      (needCfg ? '<input class="qn-in qn-url" placeholder="URL Apps Script CatatanQeAPI (/exec)" value="' + esc(nls(NLS.url)) + '">' : '') +
       '<textarea class="qn-ta" rows="3" maxlength="2000" placeholder="Tulis catatan…">' + esc(cur) + '</textarea>' +
       '<input class="qn-in qn-who" placeholder="Nama pengupdate" value="' + esc(nls(NLS.who)) + '">' +
       '<div class="qn-act"><button type="button" class="qn-save">Simpan</button><button type="button" class="qn-cancel">Batal</button><span class="qn-st"></span></div>';
@@ -82,15 +82,15 @@
   }
   async function noteSave(td){
     var st = td.querySelector('.qn-st'), setS = function(t, bad){ st.textContent = t; st.style.color = bad ? '#c8102e' : '#167A4B'; };
-    var urlIn = td.querySelector('.qn-url'), pinIn = td.querySelector('.qn-pin');
-    if (urlIn){ nls(NLS.url, urlIn.value.trim()); nls(NLS.pin, pinIn.value); }
+    var urlIn = td.querySelector('.qn-url');
+    if (urlIn) nls(NLS.url, urlIn.value.trim());
     var u = noteUrl(); if (!u){ setS('Isi URL dulu', true); return; }
     var who = td.querySelector('.qn-who').value.trim(); if (!who){ setS('Isi nama dulu', true); return; }
     nls(NLS.who, who);
     var k = td.getAttribute('data-k'), teks = td.querySelector('.qn-ta').value.trim();
     td.querySelectorAll('button').forEach(function(b){ b.disabled = true; }); setS('Menyimpan…');
     try {
-      var res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'put', pin: nls(NLS.pin), key: k, modul: td.getAttribute('data-m'), lop: td.getAttribute('data-l'), item: td.getAttribute('data-i'), teks: teks, oleh: who }) });
+      var res = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'put', key: k, modul: td.getAttribute('data-m'), lop: td.getAttribute('data-l'), item: td.getAttribute('data-i'), teks: teks, oleh: who }) });
       var d = JSON.parse(await res.text()); if (!d.ok) throw new Error(d.error || 'ditolak');
       notes[k] = { t: teks, by: who, at: d.at || new Date().toISOString() }; notesAt = Date.now();
       td.innerHTML = noteView(k);
