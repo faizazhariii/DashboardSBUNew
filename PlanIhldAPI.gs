@@ -153,7 +153,7 @@ function applyUpdates_(rows, ups, now){
   ups.forEach(function(u){
     if(man[u.id] && byId[u.id]){ const m = byId[u.id]; if(u.kmlStat === 'OK'){ m.kml = 'OK'; m.kmlLink = u.kmlLink; } return; }   /* plan diedit manual: jangan ditimpa BoQ iHLD */
     const r = byId[u.id] || (byId[u.id] = { id: u.id, nama: '', diambil: '', boq: '', totalBoq: '', kml: '', kmlLink: '', des: {} });
-    r.diambil = now;
+    if(u.boqStat === 'OK' || r.boq !== 'OK') r.diambil = now;
     if(u.boqStat === 'OK'){ r.boq = 'OK'; r.nama = u.nama || r.nama; r.totalBoq = u.totalBoq; r.des = u.des; } else if(!r.boq || r.boq !== 'OK') r.boq = u.boqStat;
     if(u.kmlStat === 'OK'){ r.kml = 'OK'; r.kmlLink = u.kmlLink; } else if(r.kml !== 'OK') r.kml = u.kmlStat;
   });
@@ -188,7 +188,7 @@ function doGet(e){
   const p = (e && e.parameter) || {}; if(!pinOk_(p.pin)) return json_({ ok: false, err: 'PIN salah' });
   if(p.action === 'ids'){
     const lim = Date.now() - REFRESH_DAYS * 86400000, rows = readTable_(planSheet_()), done = [];
-    rows.forEach(function(r){ const t = r.diambil instanceof Date ? r.diambil.getTime() : Date.parse(r.diambil); if(r.boq === 'OK' && String(r.kml).indexOf('GAGAL') !== 0 && t && t > lim) done.push(r.id); });
+    rows.forEach(function(r){ const t = r.diambil instanceof Date ? r.diambil.getTime() : Date.parse(r.diambil); if(!t) return; if(r.boq === 'MANUAL' && r.kml === 'OK') done.push(r.id); else if(r.boq === 'OK' && String(r.kml).indexOf('GAGAL') !== 0 && t > lim) done.push(r.id); else if(r.boq === 'KOSONG' && t > Date.now() - 3 * 86400000) done.push(r.id); });   /* KOSONG = iHLD tidak punya file: jangan diulang tiap sinkron (coba lagi tiap 3 hari) */
     return json_({ ok: true, ids: readIds_(p.gids ? String(p.gids).split(',') : null), done: done, total: rows.length, refreshHari: REFRESH_DAYS });
   }
   if(p.action === 'ping') return json_({ ok: true });

@@ -43,7 +43,7 @@
   const worker = async () => {
     while (queue.length && !stop) {
       const id = queue.shift(); const [boq, kml] = await Promise.all([get('/process/' + id + '/boq-download', 'boq'), get('/process/' + id + '/kml-manual-download', 'kml')]);
-      n++; if (boq || kml) batch.push({ id, boq, kml }); else kosong++;
+      n++; batch.push({ id, boq, kml });   // kosong pun dicatat supaya tidak diulang
       if (batch.length >= GROUP) await flush();
       say('Proses ' + n + '/' + ids.length + ' · BoQ OK ' + ok + ' · kosong ' + kosong);
     }

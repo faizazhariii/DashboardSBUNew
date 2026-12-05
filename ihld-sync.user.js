@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         iHLD Sinkron BoQ & KML ke Dashboard
 // @namespace    dashboard.ed.reg.sumbagut
-// @version      1.1
+// @version      1.2
 // @description  Mengambil BoQ + KML LoP lewat sesi login iHLD milik pengguna dan mengirimnya ke Apps Script PlanIhldAPI. Tombol manual + otomatis 1x sehari.
 // @match        https://ihld.telkom.co.id/*
 // @grant        GM_xmlhttpRequest
@@ -66,6 +66,7 @@
       const r = await gm({ method: 'GET', url: api('?mod=plan&action=ids') }); let j; try { j = JSON.parse(r.responseText); } catch (e) { throw new Error('Apps Script tidak merespons (cek URL / deploy "Anyone").'); }
       if (!j.ok) throw new Error(j.err || j.error || 'ditolak (cek PIN / deploy versi terbaru)');
       const done = new Set(j.done || []), ids = j.ids.filter((i) => !done.has(i));
+      let sessOk = null; const probe = async () => { if (sessOk !== null) return sessOk; const pid = (j.done || [])[0]; if (!pid) return (sessOk = false); sessOk = !!(await get('/process/' + pid + '/boq-download', 'boq')).v; return sessOk; };   /* uji sesi dengan LoP yang pasti punya BoQ */
       if (!ids.length) { say('Semua ' + j.ids.length + ' LoP sudah terbaru.'); GM_setValue(K.last, new Date().toDateString()); return; }
       let n = 0, ok = 0, kosong = 0, htmlHit = 0, stop = false; const q = ids.slice(), batch = [];
       const flush = async () => {
@@ -78,8 +79,8 @@
         while (q.length && !stop) {
           const id = q.shift(), [b, k] = await Promise.all([get('/process/' + id + '/boq-download', 'boq'), get('/process/' + id + '/kml-manual-download', 'kml')]);
           n++; if (b.html || k.html) htmlHit++;
-          if (n >= 6 && htmlHit >= 6 && ok === 0) { stop = true; throw new Error('Sesi iHLD sepertinya belum login / habis. Login lalu coba lagi.'); }
-          if (b.v || k.v) batch.push({ id, boq: b.v, kml: k.v }); else kosong++;
+          if (n >= 6 && htmlHit >= 6 && ok === 0 && !(await probe())) { stop = true; throw new Error('Sesi iHLD sepertinya belum login / habis. Login lalu coba lagi.'); }
+          batch.push({ id, boq: b.v, kml: k.v });   /* kosong pun dicatat supaya tidak diulang */
           if (batch.length >= GROUP) await flush();
           say('Sinkron ' + n + '/' + ids.length + ' · BoQ OK ' + ok + ' · kosong ' + kosong, true);
         }
