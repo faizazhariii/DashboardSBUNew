@@ -98,8 +98,9 @@ function saveKml_(id, b64){
   let f; if(it.hasNext()){ f = it.next(); f.setContent(blob.getDataAsString('UTF-8')); } else f = folder.createFile(blob);
   return { fileId: f.getId(), url: f.getUrl() };
 }
-function readIds_(){
+function readIds_(only){
   const out = {}; ID_SOURCES.forEach(function(s){
+    if(only && only.length && only.indexOf(String(s[1])) < 0) return;
     try{
       const ss = open_(s[0]), sh = ss.getSheets().filter(function(x){ return x.getSheetId() === s[1]; })[0]; if(!sh) return;
       const v = sh.getDataRange().getValues(); let hr = -1, col = -1;
@@ -163,7 +164,7 @@ function doGet(e){
   if(p.action === 'ids'){
     const lim = Date.now() - REFRESH_DAYS * 86400000, rows = readTable_(planSheet_()), done = [];
     rows.forEach(function(r){ const t = r.diambil instanceof Date ? r.diambil.getTime() : Date.parse(r.diambil); if(r.boq === 'OK' && String(r.kml).indexOf('GAGAL') !== 0 && t && t > lim) done.push(r.id); });
-    return json_({ ok: true, ids: readIds_(), done: done, total: rows.length, refreshHari: REFRESH_DAYS });
+    return json_({ ok: true, ids: readIds_(p.gids ? String(p.gids).split(',') : null), done: done, total: rows.length, refreshHari: REFRESH_DAYS });
   }
   if(p.action === 'ping') return json_({ ok: true });
   return json_({ ok: true, info: 'PlanIhldAPI siap', tab: TAB_PLAN });

@@ -5,6 +5,7 @@
   const API   = 'https://script.google.com/macros/s/AKfycbw8CmWUlvM1HdsEljCRis8njcdU3WLnXuSetc_OnRTrsQaemCMOrHDLxHWMQybjSVUpTg/exec';   // https://script.google.com/macros/s/.../exec
   const PIN   = '';                                      // isi kalau kamu set Script property PIN
   const FORCE = false;                                   // true = ambil ulang LoP yang sudah pernah masuk
+  const GIDS  = '';                                      // '' = semua sheet; '1903950826,595945143' = hanya HEM + OLO
   const LIMIT = 0;                                       // 0 = semua; isi mis. 5 untuk uji coba
   const GROUP = 3, CONC = 3;                             // LoP per kiriman, unduhan paralel
 
@@ -26,7 +27,7 @@
   };
 
   say('Mengambil daftar LoP…');
-  const j = await (await fetch(API + '?action=ids&pin=' + encodeURIComponent(PIN))).json();
+  const j = await (await fetch(API + '?action=ids&gids=' + GIDS + '&pin=' + encodeURIComponent(PIN))).json();
   if (!j.ok) { say('Gagal: ' + (j.err || j.error || JSON.stringify(j).slice(0,200))); return; }
   const done = new Set(j.done || []); let ids = j.ids.filter(i => FORCE || !done.has(i)); if (LIMIT) ids = ids.slice(0, LIMIT);
   say(ids.length + ' LoP akan diambil (' + done.size + ' sudah ada).');
