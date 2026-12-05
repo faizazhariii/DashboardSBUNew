@@ -404,7 +404,7 @@
     cols:[
       {k:'ihld', label:'IHLD', stk:1, val:function(r){ return oloGet(r,'IHLD'); }},
       {k:'nama', label:'Nama Proyek', cls:'name', stk2:1, val:function(r){ return oloGet(r,'NAMA PROYEK'); }},
-      {k:'kml', label:'KML', val:function(r){ return (window.kmlCell && kmlCell('olo', oloGet(r,'NAMA PROYEK')) !== '—') ? 'Ada KML' : 'Belum ada'; }, html:function(r){ return window.kmlCell ? kmlCell('olo', oloGet(r,'NAMA PROYEK')) : '—'; }},
+      {k:'kml', label:'KML', val:function(r){ var h = window.kmlIhldCell ? kmlIhldCell(oloGet(r,'IHLD')) : '—'; if(h !== '—') return 'Ada KML'; return (window.kmlCell && kmlCell('olo', oloGet(r,'NAMA PROYEK')) !== '—') ? 'Ada KML' : 'Belum ada'; }, html:function(r){ var h = window.kmlIhldCell ? kmlIhldCell(oloGet(r,'IHLD')) : '—'; if(h !== '—') return h; return window.kmlCell ? kmlCell('olo', oloGet(r,'NAMA PROYEK')) : '—'; }},
       {k:'no', label:'No Order', val:function(r){ return oloGet(r,'NO ORDER'); }},
       {k:'witel', label:'Witel', val:function(r){ return oloGet(r,'WITEL'); }},
       {k:'district', label:'District', val:function(r){ return oloGet(r,'DISTRICT'); }},

@@ -134,7 +134,7 @@
       if(iL < 0) return;
       d.slice(1).forEach(row=>{ const id = String(row[0]||'').trim(), u = String(row[iL]||'').trim(); if(id && /^https?:/i.test(u)) m[id] = u; });
       window.KML_IHLD = m;
-      ['pt3RenderTable','pt3fhRenderTable','pt3maiRenderTable','hemRenderTable'].forEach(f=>{ try{ window[f] && window[f](); }catch(e){} });
+      ['pt3RenderTable','pt3fhRenderTable','pt3maiRenderTable','hemRenderTable','oloRenderTable'].forEach(f=>{ try{ window[f] && window[f](); }catch(e){} });
       document.dispatchEvent(new Event('kmlihld'));
     }catch(e){}
   };
