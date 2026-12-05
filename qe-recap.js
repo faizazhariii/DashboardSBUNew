@@ -44,11 +44,11 @@
   }
 
   /* ---------- Catatan per baris (tersimpan ke Google Sheet via CatatanQeAPI.gs) ---------- */
-  var NOTE_API_URL = '';   // URL /exec dari CatatanQeAPI.gs (project Apps Script "Catatan QE")
-  var NLS = { who: 'progWho', url: 'qeNoteUrl' };
+  var NOTE_API_URL = 'https://script.google.com/macros/s/AKfycbwoBO1PkPg3D6YnyhFfvHpdQwjEIOpgVa282xkV2MwvtG7I0POfC0IGIMuYa0vpKbvK/exec';   // CatatanQeAPI.gs (project Apps Script "Catatan QE")
+  var NLS = { who: 'progWho' };
   var nls = function(k, v){ try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } };
   var notes = {}, notesAt = 0, notesErr = '';
-  function noteUrl(){ return (NOTE_API_URL || nls(NLS.url) || '').trim(); }
+  function noteUrl(){ return NOTE_API_URL; }
   async function notesLoad(force){
     if (!force && Date.now() - notesAt < CACHE_MS) return;
     var u = noteUrl(); if (!u) return;
@@ -72,7 +72,7 @@
   }
   function noteEdit(td){
     var k = td.getAttribute('data-k'), cur = (notes[k] && notes[k].t) || '';
-    td.innerHTML = (noteUrl() ? '' : '<div class="qn-m" style="color:#c8102e;margin-bottom:4px;">Backend catatan belum dipasang. Tempel URL CatatanQeAPI (/exec) sekali:</div><input class="qn-in qn-url" placeholder="https://script.google.com/macros/s/.../exec">') +
+    td.innerHTML =
       '<textarea class="qn-ta" rows="3" maxlength="2000" placeholder="Tulis catatan…">' + esc(cur) + '</textarea>' +
       '<input class="qn-in qn-who" placeholder="Nama pengupdate" value="' + esc(nls(NLS.who)) + '">' +
       '<div class="qn-act"><button type="button" class="qn-save">Simpan</button><button type="button" class="qn-cancel">Batal</button><span class="qn-st"></span></div>';
@@ -80,8 +80,7 @@
   }
   async function noteSave(td){
     var st = td.querySelector('.qn-st'), setS = function(t, bad){ st.textContent = t; st.style.color = bad ? '#c8102e' : '#167A4B'; };
-    var urlIn = td.querySelector('.qn-url'); if (urlIn && urlIn.value.trim()) nls(NLS.url, urlIn.value.trim());
-    var u = noteUrl(); if (!u){ setS('Isi URL dulu', true); return; }
+    var u = noteUrl();
     var who = td.querySelector('.qn-who').value.trim(); if (!who){ setS('Isi nama dulu', true); return; }
     nls(NLS.who, who);
     var k = td.getAttribute('data-k'), teks = td.querySelector('.qn-ta').value.trim();
