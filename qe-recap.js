@@ -44,7 +44,7 @@
   }
 
   /* ---------- Catatan per baris (tersimpan ke Google Sheet via CatatanQeAPI.gs) ---------- */
-  var NOTE_API_URL = 'https://script.google.com/macros/s/AKfycbzZ2MGCKUfPi3PLrmpp7vtZzsZfdVKxIN8PKFC2psnXLEAGGS6ddpCLl_cU8GXafmb_/exec';   // CatatanQeAPI.gs (project Apps Script "Catatan QE")
+  var NOTE_API_URL = 'https://script.google.com/macros/s/AKfycbynMZQKKWf-CqmDKoszxU79iYVlQ17oDmw5WH6qNCzSB7LNLkVhehvd2LAQ1QWL1ECJRQ/exec';   // CatatanQeAPI.gs (project Apps Script "Catatan QE")
   var NLS = { who: 'progWho' };
   var nls = function(k, v){ try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } };
   var notes = {}, notesAt = 0, notesErr = '';

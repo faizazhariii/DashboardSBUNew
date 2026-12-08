@@ -2,7 +2,7 @@
    Mengambil BoQ + KML tiap LoP lewat sesi login-mu, lalu mengirim ke Apps Script PlanIhldAPI milikmu.
    Tidak menyimpan/mengirim password atau cookie. Boleh dihentikan kapan saja: tutup/refresh tab. */
 (async () => {
-  const API   = 'https://script.google.com/macros/s/AKfycbzZ2MGCKUfPi3PLrmpp7vtZzsZfdVKxIN8PKFC2psnXLEAGGS6ddpCLl_cU8GXafmb_/exec';   // https://script.google.com/macros/s/.../exec
+  const API   = 'https://script.google.com/macros/s/AKfycbynMZQKKWf-CqmDKoszxU79iYVlQ17oDmw5WH6qNCzSB7LNLkVhehvd2LAQ1QWL1ECJRQ/exec';   // https://script.google.com/macros/s/.../exec
   const PIN   = '';                                      // isi kalau kamu set Script property PIN
   const FORCE = false;                                   // true = ambil ulang LoP yang sudah pernah masuk
   const GIDS  = '';                                      // '' = semua sheet; '1903950826,595945143' = hanya HEM + OLO

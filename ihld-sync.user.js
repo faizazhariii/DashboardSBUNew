@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         iHLD Sinkron BoQ & KML ke Dashboard
 // @namespace    dashboard.ed.reg.sumbagut
-// @version      1.2
+// @version      1.3
 // @description  Mengambil BoQ + KML LoP lewat sesi login iHLD milik pengguna dan mengirimnya ke Apps Script PlanIhldAPI. Tombol manual + otomatis 1x sehari.
 // @match        https://ihld.telkom.co.id/*
 // @grant        GM_xmlhttpRequest
@@ -15,8 +15,8 @@
 (function () {
   'use strict';
   const GROUP = 3, CONC = 3;            // LoP per kiriman, unduhan paralel
-  const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbzZ2MGCKUfPi3PLrmpp7vtZzsZfdVKxIN8PKFC2psnXLEAGGS6ddpCLl_cU8GXafmb_/exec';   // DashboardAPI (satu script untuk semua)
-  const K = { url: 'planihld_url2', pin: 'planihld_pin', auto: 'planihld_auto', last: 'planihld_last' };
+  const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbynMZQKKWf-CqmDKoszxU79iYVlQ17oDmw5WH6qNCzSB7LNLkVhehvd2LAQ1QWL1ECJRQ/exec';   // DashboardAPI (satu script untuk semua)
+  const K = { url: 'planihld_url3', pin: 'planihld_pin', auto: 'planihld_auto', last: 'planihld_last' };
   let running = false;
 
   /* ---------- UI ---------- */
