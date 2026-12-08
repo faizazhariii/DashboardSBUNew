@@ -609,7 +609,7 @@ const ModRekap = (function(){
  * Sumber : tab LOG_PROGRESS (isian tim di dashboard "Update Progress") + plan di tab PLAN_IHLD.
  * Isi    : per program (TA, FH, HEM, OLO, MAI) -> per LoP yang diupdate hari ini:
  *          pengupdate, status, material terpasang hari ini, akumulasi vs plan, dan catatan/detail terakhir.
- * Kirim  : HEM, OLO, PT3 TA -> grup SINERGI (topik masing-masing);  PT3 FH, MAI -> grup PATEN.  (ubah di ROUTE_TG)
+ * Kirim  : saat ini SEMUA ke grup PATEN (SEMUA_KE_PATEN = true). Bila false: HEM, OLO, PT3 TA -> grup SINERGI (topik masing-masing);  PT3 FH, MAI -> grup PATEN.  (ubah di ROUTE_TG)
  * Izin   : token bot disimpan di Project Settings > Script properties > TG_TOKEN  (BUKAN di kode).
  * Tes    : Script property TG_TEST_CHAT = chat id japri kamu -> semua rekap masuk ke sana dulu, tidak ke grup.
  * Jadwal : jalankan pasangTriggerRekap() sekali (default tiap hari jam JAM_REKAP WIB).
@@ -625,6 +625,8 @@ const ROUTE_TG = {
   FH:  { chat: '-5467675414' },
   MAI: { chat: '-5467675414' }
 };
+const SEMUA_KE_PATEN = true;     // tahap uji: semua program dikirim ke grup PATEN. Ubah ke false untuk memakai ROUTE_TG (SINERGI per topik)
+const CHAT_PATEN = '-5467675414';
 const REKAP_SS = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
 
 function rkProp_(k){ return PropertiesService.getScriptProperties().getProperty(k) || ''; }
@@ -746,7 +748,7 @@ function rekap_(opsi){
   const pesan = rkSusun_(tanggal, rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB');
   const uji = rkProp_('TG_TEST_CHAT'), hasil = [];
   pesan.forEach(function(p){
-    let tujuan = p.route, status = 'kering';
+    let tujuan = SEMUA_KE_PATEN ? { chat: CHAT_PATEN } : p.route, status = 'kering';
     if(opsi.tes){ if(!uji) throw new Error('TG_TEST_CHAT belum diisi di Script properties'); tujuan = { chat: uji }; }
     else if(uji && opsi.hormatiTes !== false){ tujuan = { chat: uji }; }
     if(!opsi.kering){ try{ rkKirim_(tujuan.chat, tujuan.thread, p.teks); status = 'terkirim'; }catch(e){ status = 'GAGAL: ' + e.message; } }
