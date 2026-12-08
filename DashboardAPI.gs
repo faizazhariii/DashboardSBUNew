@@ -775,14 +775,17 @@ function uji(){
   Logger.log('Preview rekap: ' + r.jumlah + ' pesan' + (rkProp_('TG_TOKEN') ? '' : ' (TG_TOKEN belum diisi)'));
   r.pesan.forEach(function(p){ Logger.log('--- ' + p.prog + ' -> ' + p.ke + '\n' + p.teks.replace(/<[^>]+>/g, '')); });
 }
-function kirimHarian(){ const r = rekap_({}); Logger.log(JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; }))); }
-function kirimTes(){ const r = rekap_({ tes: true }); Logger.log(JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; }))); }
+function kirimHarian(){ const r = rekap_({}); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
+function kirimTes(){ const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
+function rkKemarin_(){ return rkTgl_(new Date(Date.now() - 24 * 3600 * 1000)); }
+function kirimKemarin(){ const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update')); }
+function kirimTesKemarin(){ const r = rekap_({ tes: true, tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update')); }
 function pasangTrigger(){
   ScriptApp.getProjectTriggers().forEach(function(t){ if(t.getHandlerFunction() === 'kirimRekapHarian') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('kirimRekapHarian').timeBased().atHour(REKAP_JAM).everyDays(1).inTimezone('Asia/Jakarta').create();
   Logger.log('Trigger terpasang: tiap hari sekitar jam ' + REKAP_JAM + ' WIB');
 }
-const ext_ = { kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
 
 return { doGet: (typeof doGet === 'function' ? doGet : null), doPost: (typeof doPost === 'function' ? doPost : null), uji: (typeof uji === 'function' ? uji : function(){}), ext: (typeof ext_ !== 'undefined' ? ext_ : null) };
 })();
@@ -818,4 +821,6 @@ function ujiRekap(){ ModRekap.uji(); }
 /* Rekap Telegram: dipanggil dari editor / trigger */
 function kirimRekapHarian(){ ModRekap.ext.kirimHarian(); }
 function kirimRekapTes(){ ModRekap.ext.kirimTes(); }
+function kirimRekapKemarin(){ ModRekap.ext.kirimKemarin(); }
+function kirimRekapTesKemarin(){ ModRekap.ext.kirimTesKemarin(); }
 function pasangTriggerRekap(){ ModRekap.ext.pasangTrigger(); }

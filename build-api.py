@@ -49,7 +49,7 @@ function ujiKml(){ ModKml.uji(); }
 function ujiRekap(){ ModRekap.uji(); }
 /* Rekap Telegram: dipanggil dari editor / trigger */
 function kirimRekapHarian(){ ModRekap.ext.kirimHarian(); }
-function kirimRekapTes(){ ModRekap.ext.kirimTes(); }
+function kirimRekapTes(){ ModRekap.ext.kirimTes(); }\nfunction kirimRekapKemarin(){ ModRekap.ext.kirimKemarin(); }\nfunction kirimRekapTesKemarin(){ ModRekap.ext.kirimTesKemarin(); }
 function pasangTriggerRekap(){ ModRekap.ext.pasangTrigger(); }
 """)
 open('DashboardAPI.gs','w',encoding='utf-8').write("\n".join(out))
