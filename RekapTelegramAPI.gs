@@ -82,18 +82,21 @@ function rkMatHariIni_(mat){
     const s = rkSatuan_(k); return rkEsc_(k) + ' ' + (mat[k] > 0 ? '+' : '') + rkNum_(mat[k]) + (s ? ' ' + s : '');
   }).join(', ');
 }
-/** Akumulasi vs plan: hanya designator yang ada di plan, dibatasi 3 terbesar. Return {teks, persen} */
+/** Plan vs terpasang untuk SEMUA designator di plan (+ material terpasang di luar plan). Return {baris:[...], persen, ada} */
 function rkVsPlan_(akum, plan){
-  const baris = [], pct = [];
-  Object.keys(plan || {}).forEach(function(k){
-    const t = Number(akum[k] || 0), p = Number(plan[k]); if(!(t > 0)) return;
-    baris.push({ k: k, t: t, p: p, pc: Math.round(t / p * 100) });
+  akum = akum || {}; plan = plan || {};
+  const bar = function(p){ const n = Math.max(0, Math.min(5, Math.round(p / 20))); return '▰▰▰▰▰'.slice(0, n) + '▱▱▱▱▱'.slice(0, 5 - n); };
+  const ks = Object.keys(plan).sort(function(a, b){ return plan[b] - plan[a]; }), pct = [], baris = [];
+  ks.forEach(function(k){
+    const t = Number(akum[k] || 0), p = Number(plan[k]), pc = Math.round(t / p * 100), s = rkSatuan_(k);
+    pct.push(Math.min(100, t / p * 100));
+    baris.push(rkEsc_(k) + ': ' + rkNum_(t) + '/' + rkNum_(p) + (s ? ' ' + s : '') + ' ' + bar(Math.min(100, pc)) + ' ' + pc + '%');
   });
-  Object.keys(plan || {}).forEach(function(k){ pct.push(Math.min(100, Number(akum[k] || 0) / Number(plan[k]) * 100)); });
-  baris.sort(function(a, b){ return b.p - a.p; });
-  const teks = baris.slice(0, 3).map(function(x){ const s = rkSatuan_(x.k); return rkEsc_(x.k) + ' ' + rkNum_(x.t) + '/' + rkNum_(x.p) + (s ? ' ' + s : '') + ' (' + x.pc + '%)'; }).join(' · ');
+  Object.keys(akum).filter(function(k){ return !(k in plan) && Number(akum[k]); }).forEach(function(k){
+    const s = rkSatuan_(k); baris.push(rkEsc_(k) + ': ' + rkNum_(akum[k]) + (s ? ' ' + s : '') + ' (di luar plan)');
+  });
   const rata = pct.length ? Math.round(pct.reduce(function(a, b){ return a + b; }, 0) / pct.length) : null;
-  return { teks: teks, persen: rata, ada: baris.length };
+  return { baris: baris, persen: rata, ada: ks.length };
 }
 
 /** Peta { id: DISTRICT } per program, dari kolom distrik sheet sumber; gagal baca -> kosong (pakai awalan nama LoP). */
@@ -126,15 +129,17 @@ function rkDistrikDariNama_(nama){
 
 /** Satu blok teks untuk satu LoP. */
 function rkBlokLop_(o, no, akum, plan){
-  const v = rkVsPlan_(akum || {}, plan);
+  const v = rkVsPlan_(akum, plan);
   let t = '\n<b>' + no + '. ' + rkEsc_(rkPotong_(o.nama, 70)) + '</b>\n<code>' + rkEsc_(o.id) + '</code>';
   const akt = Object.keys(o.oleh).join(', '); if(akt) t += '\nAktivitas: ' + rkEsc_(rkPotong_(akt, 90));
   if(o.status || o.sub) t += '\nStatus: ' + rkEsc_([o.status, o.sub].filter(String).join(' / '));
   if(o.komit) t += '\nKomitmen GL: ' + rkEsc_(o.komit);
   const mh = rkMatHariIni_(o.mat); if(mh) t += '\nHari ini: ' + mh;
-  if(v.teks) t += '\nTotal: ' + v.teks;
-  if(v.persen !== null && v.ada) t += '\nProgres material ≈ ' + v.persen + '% dari plan';
-  else if(!Object.keys(plan || {}).length) t += '\nPlan belum ada di PLAN_IHLD';
+  if(v.baris.length){
+    t += '\nPlan vs terpasang' + (v.persen !== null ? ' (≈ ' + v.persen + '%)' : '') + ':';
+    v.baris.slice(0, 10).forEach(function(x){ t += '\n• ' + x; });
+    if(v.baris.length > 10) t += '\n• … +' + (v.baris.length - 10) + ' item lain';
+  } else t += '\nPlan belum ada di PLAN_IHLD';
   if(!mh && o.detail) t += '\nCatatan: ' + rkEsc_(rkPotong_(o.detail, 160));
   return t;
 }
