@@ -215,7 +215,7 @@ const ID_SOURCES = [
 const OUT_SS = '';
 /* BoQ lebih tua dari ini (hari) diambil ulang otomatis oleh sinkron berikutnya (menangkap revisi desain). */
 const REFRESH_DAYS = 14;
-const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD', TAB_MANUAL = 'PLAN_MANUAL';
+const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD', TAB_MANUAL = 'PLAN_MANUAL', TAB_PRIO = 'PLAN_PRIORITAS';
 /* Satu LoP = satu baris. Kolom tetap di kiri, lalu satu kolom per designator (volume): ODP, TIANG, KABEL. */
 const FIXED = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'TOTAL BOQ (Rp)', 'TOTAL TIANG (unit)', 'TOTAL KABEL (m)', 'TOTAL ODP (unit)', 'KML', 'KML LINK'];
 
@@ -379,11 +379,29 @@ function planSet_(b){
   return { ok: true, id: id, des: des };
 }
 
+/* ---------- prioritas ambil ulang (diminta dashboard untuk LoP aktif / tombol "Ambil ulang") ---------- */
+function prioSheet_(){
+  const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(TAB_PRIO);
+  if(!sh){ sh = ss.insertSheet(TAB_PRIO); sh.getRange(1, 1, 1, 2).setValues([['ID-IHLD', 'DIMINTA']]); sh.setFrozenRows(1); }
+  return sh;
+}
+function prioMap_(){ const sh = prioSheet_(), n = sh.getLastRow(), o = {}; if(n < 2) return o; sh.getRange(2, 1, n - 1, 2).getValues().forEach(function(r){ const id = String(r[0]).trim(), t = r[1] instanceof Date ? r[1].getTime() : Date.parse(r[1]); if(id && t) o[id] = t; }); return o; }
+/* b.ids: LoP yang BoQ-nya perlu diambil ulang pada sinkron berikutnya (hanya jika data di sheet lebih tua dari permintaan). Entri > 7 hari dibuang. */
+function planPrio_(b){
+  const ids = (b.ids || []).map(function(x){ return String(x).trim(); }).filter(function(x){ return /^\d{6,}$/.test(x); }).slice(0, 600);
+  const m = prioMap_(), now = Date.now(), lim = now - 7 * 86400000, out = [];
+  ids.forEach(function(id){ if(!m[id] || m[id] < now - 6 * 3600000) m[id] = now; });   /* permintaan berulang dalam 6 jam tidak menggeser waktu */
+  Object.keys(m).forEach(function(id){ if(m[id] > lim) out.push([id, new Date(m[id])]); });
+  const sh = prioSheet_(); sh.clearContents(); sh.getRange(1, 1, 1, 2).setValues([['ID-IHLD', 'DIMINTA']]);
+  if(out.length) sh.getRange(2, 1, out.length, 2).setValues(out);
+  return { ok: true, diminta: ids.length, antrean: out.length };
+}
+
 function doGet(e){
   const p = (e && e.parameter) || {}; if(!pinOk_(p.pin)) return json_({ ok: false, err: 'PIN salah' });
   if(p.action === 'ids'){
-    const lim = Date.now() - REFRESH_DAYS * 86400000, rows = readTable_(planSheet_()), done = [];
-    rows.forEach(function(r){ const t = r.diambil instanceof Date ? r.diambil.getTime() : Date.parse(r.diambil); if(!t) return; if(r.boq === 'MANUAL' && r.kml === 'OK') done.push(r.id); else if(r.boq === 'OK' && String(r.kml).indexOf('GAGAL') !== 0 && t > lim) done.push(r.id); else if(r.boq === 'KOSONG' && t > Date.now() - 3 * 86400000) done.push(r.id); });   /* KOSONG = iHLD tidak punya file: jangan diulang tiap sinkron (coba lagi tiap 3 hari) */
+    const lim = Date.now() - REFRESH_DAYS * 86400000, rows = readTable_(planSheet_()), done = [], pr = prioMap_();
+    rows.forEach(function(r){ const t = r.diambil instanceof Date ? r.diambil.getTime() : Date.parse(r.diambil); if(!t) return; if(pr[r.id] && t < pr[r.id]) return;   /* diminta ambil ulang dan belum diambil sesudah permintaan */ if(r.boq === 'MANUAL' && r.kml === 'OK') done.push(r.id); else if(r.boq === 'OK' && String(r.kml).indexOf('GAGAL') !== 0 && t > lim) done.push(r.id); else if(r.boq === 'KOSONG' && t > Date.now() - 3 * 86400000) done.push(r.id); });   /* KOSONG = iHLD tidak punya file: jangan diulang tiap sinkron (coba lagi tiap 3 hari) */
     return json_({ ok: true, ids: readIds_(p.gids ? String(p.gids).split(',') : null), done: done, total: rows.length, refreshHari: REFRESH_DAYS });
   }
   if(p.action === 'ping') return json_({ ok: true });
@@ -395,6 +413,7 @@ function doPost(e){
   try{
     const b = JSON.parse(e.postData.contents || '{}'); if(!pinOk_(b.pin)) return json_({ ok: false, err: 'PIN salah' });
     if(b.action === 'plan_set') return json_(planSet_(b));
+    if(b.action === 'plan_prio') return json_(planPrio_(b));
     if(b.action !== 'put') return json_({ ok: false, err: 'aksi tidak dikenal' });
     const sh = planSheet_(), now = new Date(), ups = [], res = [];
     (b.items || []).forEach(function(it){
@@ -410,7 +429,7 @@ function doPost(e){
 }
 
 /* Jalankan sekali dari editor untuk memberi izin Drive + Sheets. */
-function uji(){ planSheet_(); manualSheet_(); kmlFolder_(); Logger.log('IDs: ' + readIds_().length); }
+function uji(){ planSheet_(); manualSheet_(); prioSheet_(); kmlFolder_(); Logger.log('IDs: ' + readIds_().length); }
 
 return { doGet: (typeof doGet === 'function' ? doGet : null), doPost: (typeof doPost === 'function' ? doPost : null), uji: (typeof uji === 'function' ? uji : function(){}) };
 })();

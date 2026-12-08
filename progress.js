@@ -156,7 +156,7 @@
       if(plan && !pl && !tot) return '';   // material yang tidak ada di plan disembunyikan
       return '<tr><td>'+m.h+' <span style="color:#8a94a3">('+m.u+')</span>'+(pct !== null ? '<div class="pg-bar"><i style="width:'+pct+'%"></i></div>' : '')+'</td><td>'+fmt(pl)+'</td><td>'+fmt(tot)+(pct !== null ? ' <span style="color:#5b6675">('+pct+'%)</span>' : '')+'</td><td><input type="number" step="any" id="pgM_'+m.k+'" placeholder="0"></td></tr>'; }).join('');
     return head +
-      '<div><label style="display:flex;align-items:center;gap:8px;">Progres material <button type="button" class="pg-cfg" id="pgPlanEdit" style="margin-left:auto;">Edit plan</button></label>' + (planNote ? '<div style="font-size:11px;color:#9a6200;">'+planNote+'</div>' : '') + (planSrc ? '<div style="font-size:11px;color:#1f7a45;">'+esc(planSrc)+'</div>' : '') +
+      '<div><label style="display:flex;align-items:center;gap:8px;">Progres material <button type="button" class="pg-cfg" id="pgPlanRef" style="margin-left:auto;" title="Minta BoQ terbaru dari iHLD (diambil saat sinkron iHLD berikutnya)">Ambil ulang</button><button type="button" class="pg-cfg" id="pgPlanEdit">Edit plan</button></label>' + (planNote ? '<div style="font-size:11px;color:#9a6200;">'+planNote+'</div>' : '') + (planSrc ? '<div style="font-size:11px;color:#1f7a45;">'+esc(planSrc)+'</div>' : '') +
       '<table class="pg-mat"><thead><tr><th>Material</th><th>Plan</th><th>Terpasang</th><th>+ Hari ini</th></tr></thead><tbody>'+(rows || '<tr><td colspan="4" style="text-align:center;color:#5b6675;">Tidak ada material di plan.</td></tr>')+'</tbody></table>' +
       '</div>' +
       '<div class="pg-row2"><div><label>Pengupdate</label><input id="pgWho" value="'+esc(ls(LS.who))+'" placeholder="nama"></div><div></div></div>' +
@@ -164,6 +164,17 @@
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;"><button type="button" class="download-btn" id="pgSave" style="margin-top:0;background:#0a2342;color:#fff;">'+(S.busy?'Menyimpan…':'Simpan Update')+'</button><button type="button" class="download-btn" id="pgCopy" style="margin-top:0;">Salin teks</button></div>' +
       (S.msg ? '<div class="pg-msg '+S.msgCls+'">'+esc(S.msg)+'</div>' : '') +
       '<div class="pg-hist"><b style="font-size:12px;">Riwayat update</b>' + (hist ? (hist.length ? hist.map(function(h){ return '<div class="pg-h"><b>'+esc(h.waktu)+'</b> · '+esc(h.pengupdate||'—')+(h.material?'<br><span style="color:#1f7a45">'+esc(h.material)+'</span>':'')+(h.detail?'<br>'+esc(h.detail):'')+'</div>'; }).join('') : '<div class="pg-h" style="color:#5b6675;">Belum ada riwayat.</div>') : '<div class="pg-h" style="color:#5b6675;">'+(api()?'Memuat…':'Hubungkan penyimpanan dulu (Pengaturan).')+'</div>') + '</div>';
+  }
+  /* ---- minta ambil ulang BoQ dari iHLD (diproses sinkron iHLD berikutnya) ---- */
+  function sendPrio(ids, cb){
+    var url = planApi(); if(!url || !ids.length) return;
+    fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({ mod:'plan', action:'plan_prio', ids:ids }) }).then(function(x){ return x.json(); }).then(function(j){ if(cb) cb(j); }).catch(function(e){ if(cb) cb({ ok:false, err:String(e && e.message || e) }); });
+  }
+  function autoPrio(){   /* sekali per hari per tematik: LoP Instalasi / Finish Instalasi minta BoQ terbaru */
+    var P = PR[S.prog], key = 'planPrio_' + S.prog, day = new Date().toDateString(); if(ls(key) === day) return;
+    var ids = P.rows().filter(function(r){ return inRegion(P, r) && eligible(P.get(r,'Status')) && P.get(r,'ID-IHLD'); }).map(function(r){ return P.get(r,'ID-IHLD'); });
+    if(!ids.length) return; try{ localStorage.setItem(key, day); }catch(e){}
+    sendPrio(ids);
   }
   /* ---- edit plan material per LoP -> tulis ke tab PLAN_IHLD lewat PlanIhldAPI ---- */
   function planApi(){ return ls(LS.planUrl) || PLAN_API_URL; }
@@ -187,6 +198,7 @@
   }
   function peBind(){
     var $ = function(id){ return document.getElementById(id); };
+    if($('pgPlanRef')) $('pgPlanRef').onclick = function(){ var id = S.sel; sendPrio([id], function(j){ setMsg(j.ok ? 'Diminta. BoQ terbaru diambil saat sinkron iHLD berikutnya (buka tab iHLD, klik Sinkron BoQ/KML).' : 'Gagal meminta: ' + (j.err || j.error || 'cek deploy DashboardAPI'), j.ok ? 'ok' : 'err'); render(); }); };
     if($('pgPlanEdit')) $('pgPlanEdit').onclick = function(){ peOpen(); S.msg = ''; render(); };
     if(!S.pe) return;
     if($('pgPECancel')) $('pgPECancel').onclick = function(){ S.pe = null; render(); };
@@ -212,7 +224,7 @@
   function matText(mat){ var lab = {}; MAT_TA.concat(MAT_FH).forEach(function(m){ lab[m.k] = m; }); return Object.keys(mat || {}).filter(function(k){ return mat[k]; }).map(function(k){ var m = lab[k]; return (m ? m.h : k) + ' ' + (mat[k] > 0 ? '+' : '') + mat[k] + ' ' + (m ? m.u : unitOf(k)); }).join(', '); }
   function bind(host, P, all){
     var $ = function(id){ return document.getElementById(id); };
-    if($('pgProg')) $('pgProg').onchange = function(){ S.prog = this.value; S.sel = null; S.witel = ''; S.branch = ''; S.msg = ''; if(PR[S.prog].open) PR[S.prog].open(); loadOver(); loadPlan(); render(); if(PR[S.prog].open) setTimeout(render, 2500); };
+    if($('pgProg')) $('pgProg').onchange = function(){ S.prog = this.value; S.sel = null; S.witel = ''; S.branch = ''; S.msg = ''; if(PR[S.prog].open) PR[S.prog].open(); setTimeout(autoPrio, 3500); loadOver(); loadPlan(); render(); if(PR[S.prog].open) setTimeout(render, 2500); };
     $('pgBr').onchange = function(){ S.branch = this.value; render(); };
     if($('pgWt')) $('pgWt').onchange = function(){ S.witel = this.value; S.branch = ''; render(); };
     $('pgStale').onchange = function(){ S.stale = +this.value; render(); };
@@ -297,5 +309,5 @@
       ['pgDet'].concat(mats().map(function(m){ return 'pgM_' + m.k; })).forEach(function(id){ var e = document.getElementById(id); if(e) e.value = ''; });
     }).catch(function(e){ S.busy = false; setMsg('Gagal menyimpan: ' + e.message + '. Isianmu masih ada, bisa disalin dulu.', 'err'); render(); });
   }
-  window.progOpen = function(){ render(); loadOver(); loadPlan(); loadIhld(); };
+  window.progOpen = function(){ render(); loadOver(); loadPlan(); loadIhld(); setTimeout(autoPrio, 3500); };
 })();
