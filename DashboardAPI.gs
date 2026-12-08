@@ -780,12 +780,19 @@ function kirimTes(){ const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': 
 function rkKemarin_(){ return rkTgl_(new Date(Date.now() - 24 * 3600 * 1000)); }
 function kirimKemarin(){ const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update')); }
 function kirimTesKemarin(){ const r = rekap_({ tes: true, tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update')); }
+/** Jalankan SEKALI dari editor: memunculkan jendela izin "layanan eksternal" dan mengecek token bot. */
+function izinkanTelegram(){
+  const token = rkProp_('TG_TOKEN'); if(!token){ Logger.log('TG_TOKEN belum diisi di Script properties'); return; }
+  const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getMe', { muteHttpExceptions: true });
+  const j = JSON.parse(res.getContentText() || '{}');
+  Logger.log(j.ok ? 'Token OK, bot: @' + j.result.username : 'Token ditolak Telegram: ' + (j.description || res.getResponseCode()));
+}
 function pasangTrigger(){
   ScriptApp.getProjectTriggers().forEach(function(t){ if(t.getHandlerFunction() === 'kirimRekapHarian') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('kirimRekapHarian').timeBased().atHour(REKAP_JAM).everyDays(1).inTimezone('Asia/Jakarta').create();
   Logger.log('Trigger terpasang: tiap hari sekitar jam ' + REKAP_JAM + ' WIB');
 }
-const ext_ = { kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
 
 return { doGet: (typeof doGet === 'function' ? doGet : null), doPost: (typeof doPost === 'function' ? doPost : null), uji: (typeof uji === 'function' ? uji : function(){}), ext: (typeof ext_ !== 'undefined' ? ext_ : null) };
 })();
@@ -820,6 +827,7 @@ function ujiKml(){ ModKml.uji(); }
 function ujiRekap(){ ModRekap.uji(); }
 /* Rekap Telegram: dipanggil dari editor / trigger */
 function kirimRekapHarian(){ ModRekap.ext.kirimHarian(); }
+function izinkanTelegram(){ ModRekap.ext.izinkan(); }
 function kirimRekapTes(){ ModRekap.ext.kirimTes(); }
 function kirimRekapKemarin(){ ModRekap.ext.kirimKemarin(); }
 function kirimRekapTesKemarin(){ ModRekap.ext.kirimTesKemarin(); }
