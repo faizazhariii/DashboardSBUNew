@@ -2,26 +2,27 @@
  * REKAP TELEGRAM  -  rekap update progress harian dari tim, dibroadcast lewat bot "Assistance ED" (@GOPT2SBUbot).
  * ---------------------------------------------------------------
  * Sumber : tab LOG_PROGRESS (isian tim di dashboard "Update Progress") + plan di tab PLAN_IHLD.
- * Isi    : per program (TA, FH, HEM, OLO, MAI) -> per LoP yang diupdate hari ini:
+ * Isi    : per DISTRICT -> per tematik (TA, FH, HEM, OLO, MAI) -> per LoP yang diupdate hari ini:
  *          aktivitas (kolom pengupdate), status, material terpasang hari ini, akumulasi vs plan, dan catatan/detail terakhir.
- * Kirim  : saat ini SEMUA ke grup PATEN (SEMUA_KE_PATEN = true). Bila false: HEM, OLO, PT3 TA -> grup SINERGI (topik masing-masing);  PT3 FH, MAI -> grup PATEN.  (ubah di ROUTE_TG)
+ * Kirim  : ke grup PATEN, SATU PESAN PER DISTRICT (Medan, Binjai, Banda Aceh, Rantau Prapat, Pematang Siantar, Padang Sidempuan); tiap pesan berisi semua tematik.
  * Izin   : token bot disimpan di Project Settings > Script properties > TG_TOKEN  (BUKAN di kode).
  * Tes    : Script property TG_TEST_CHAT = chat id japri kamu -> semua rekap masuk ke sana dulu, tidak ke grup.
  * Jadwal : jalankan pasangTriggerRekap() sekali (default tiap hari jam JAM_REKAP WIB).
  */
 const REKAP_JAM = 17;           // jam kirim otomatis (WIB)
 const REKAP_MAKS_LOP = 40;      // batas LoP per program di satu rekap
-const REKAP_SENYAP_KOSONG = true;   // program tanpa update hari ini: tidak dikirim (false = kirim "belum ada update")
+const REKAP_SENYAP_KOSONG = true;
 const REKAP_PROGRAM = { TA: 'PT3 TA', FH: 'PT3 FH', HEM: 'HEM', OLO: 'OLO', MAI: 'PT3 MAI' };
-const ROUTE_TG = {
-  HEM: { chat: '-1003727486384', thread: 7 },
-  TA:  { chat: '-1003727486384', thread: 5 },
-  OLO: { chat: '-1003727486384', thread: 9 },
-  FH:  { chat: '-5467675414' },
-  MAI: { chat: '-5467675414' }
+const CHAT_REKAP = '-5467675414';   // grup PATEN. Satu pesan per DISTRICT (semua tematik digabung di dalamnya)
+const URUT_DISTRICT = ['MEDAN', 'BINJAI', 'BANDA ACEH', 'RANTAU PRAPAT', 'PEMATANG SIANTAR', 'PADANG SIDEMPUAN'];
+/* sumber distrik per program: sheet (gid), kolom ID, kolom distrik */
+const SUMBER_DISTRICT = {
+  TA:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 1041674095, id: 'ID-IHLD', kol: 'BRANCH FMC' },
+  FH:  { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 745436831,  id: 'ID-IHLD', kol: 'BRANCH FMC' },
+  HEM: { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 277538737,  id: 'IHLD',    kol: 'DISTRICT' },
+  OLO: { ss: '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', gid: 1782023053, id: 'IHLD',    kol: 'DISTRICT' },
+  MAI: { ss: '1IjQlgcalNYnGP1AtoVCD8hwa9Sx7TmF-hFuHJyCez8k', gid: 0,          id: 'ID-IHLD', kol: 'BRANCH FMC' }
 };
-const SEMUA_KE_PATEN = true;     // tahap uji: semua program dikirim ke grup PATEN. Ubah ke false untuk memakai ROUTE_TG (SINERGI per topik)
-const CHAT_PATEN = '-5467675414';
 const REKAP_SS = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
 
 function rkProp_(k){ return PropertiesService.getScriptProperties().getProperty(k) || ''; }
@@ -93,35 +94,74 @@ function rkVsPlan_(akum, plan){
   return { teks: teks, persen: rata, ada: baris.length };
 }
 
-/** Susun pesan per program. Return [{prog, route, teks}] (teks sudah dipecah < 3800 karakter). */
+/** Peta { id: DISTRICT } per program, dari kolom distrik sheet sumber; gagal baca -> kosong (pakai awalan nama LoP). */
+function rkNormDistrict_(v){
+  const t = String(v || '').toUpperCase().replace(/\s+/g, ' ').trim(); if(!t) return '';
+  if(/ACEH|BNA/.test(t)) return 'BANDA ACEH'; if(/BINJAI|BJI/.test(t)) return 'BINJAI'; if(/RANTAU|RAP\b/.test(t)) return 'RANTAU PRAPAT';
+  if(/PEMATANG|SIANTAR|PMS/.test(t)) return 'PEMATANG SIANTAR'; if(/SIDEMPUAN|PSP/.test(t)) return 'PADANG SIDEMPUAN'; if(/MEDAN|MDN/.test(t)) return 'MEDAN';
+  return t;
+}
+function rkPeta_(prog){
+  const c = SUMBER_DISTRICT[prog], out = {}; if(!c) return out;
+  try{
+    const sh = SpreadsheetApp.openById(c.ss).getSheets().filter(function(x){ return x.getSheetId() === c.gid; })[0]; if(!sh) return out;
+    const v = sh.getDataRange().getValues(); let h = -1, ci = -1, cd = -1;
+    for(let i = 0; i < Math.min(6, v.length) && h < 0; i++){
+      const r = v[i].map(function(x){ return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); });
+      ci = r.indexOf(c.id); cd = r.indexOf(c.kol); if(ci >= 0 && cd >= 0) h = i;
+    }
+    if(h < 0) return out;
+    for(let i = h + 1; i < v.length; i++){ const id = String(v[i][ci]).trim(); if(id) out[id] = rkNormDistrict_(v[i][cd]); }
+  }catch(e){}
+  return out;
+}
+function rkDistrikDariNama_(nama){
+  const t = String(nama || '').toUpperCase();
+  if(/^(MDN|MEDAN)\b/.test(t)) return 'MEDAN'; if(/^(ACH|BNA)\b/.test(t)) return 'BANDA ACEH'; if(/^BJI\b/.test(t)) return 'BINJAI';
+  if(/^RAP\b/.test(t)) return 'RANTAU PRAPAT'; if(/^PMS\b/.test(t)) return 'PEMATANG SIANTAR'; if(/^PSP\b/.test(t)) return 'PADANG SIDEMPUAN';
+  return '';
+}
+
+/** Satu blok teks untuk satu LoP. */
+function rkBlokLop_(o, no, akum, plan){
+  const v = rkVsPlan_(akum || {}, plan);
+  let t = '\n<b>' + no + '. ' + rkEsc_(rkPotong_(o.nama, 70)) + '</b>\n<code>' + rkEsc_(o.id) + '</code>';
+  const akt = Object.keys(o.oleh).join(', '); if(akt) t += '\nAktivitas: ' + rkEsc_(rkPotong_(akt, 90));
+  if(o.status || o.sub) t += '\nStatus: ' + rkEsc_([o.status, o.sub].filter(String).join(' / '));
+  if(o.komit) t += '\nKomitmen GL: ' + rkEsc_(o.komit);
+  const mh = rkMatHariIni_(o.mat); if(mh) t += '\nHari ini: ' + mh;
+  if(v.teks) t += '\nTotal: ' + v.teks;
+  if(v.persen !== null && v.ada) t += '\nProgres material ≈ ' + v.persen + '% dari plan';
+  else if(!Object.keys(plan || {}).length) t += '\nPlan belum ada di PLAN_IHLD';
+  if(!mh && o.detail) t += '\nCatatan: ' + rkEsc_(rkPotong_(o.detail, 160));
+  return t;
+}
+
+/** Susun pesan: SATU pesan per DISTRICT (dipecah hanya bila > 3800 karakter). Return [{district, teks}] */
 function rkSusun_(tanggal, waktuTampil){
-  const log = rkBacaLog_(tanggal), plan = rkPlan_(), pesan = [];
-  Object.keys(REKAP_PROGRAM).forEach(function(prog){
-    const daftar = Object.keys(log.hariIni).map(function(k){ return log.hariIni[k]; }).filter(function(o){ return o.prog === prog; });
-    if(!daftar.length && REKAP_SENYAP_KOSONG) return;
-    daftar.sort(function(a, b){ return b.n - a.n || String(a.nama).localeCompare(String(b.nama)); });
-    const kepala = '<b>REKAP UPDATE PROGRESS · ' + rkEsc_(REKAP_PROGRAM[prog]) + '</b>\n' + rkEsc_(waktuTampil) + '\n' +
-      (daftar.length ? daftar.length + ' LoP diupdate' : 'Belum ada update hari ini');
-    const blok = [];
-    daftar.slice(0, REKAP_MAKS_LOP).forEach(function(o, i){
-      const v = rkVsPlan_(log.akum[prog + '|' + o.id] || {}, plan[o.id]);
-      let t = '\n<b>' + (i + 1) + '. ' + rkEsc_(rkPotong_(o.nama, 70)) + '</b>\n<code>' + rkEsc_(o.id) + '</code>';
-      const akt = Object.keys(o.oleh).join(', '); if(akt) t += '\nAktivitas: ' + rkEsc_(rkPotong_(akt, 90));
-      if(o.status || o.sub) t += '\nStatus: ' + rkEsc_([o.status, o.sub].filter(String).join(' / '));
-      if(o.komit) t += '\nKomitmen GL: ' + rkEsc_(o.komit);
-      const mh = rkMatHariIni_(o.mat); if(mh) t += '\nHari ini: ' + mh;
-      if(v.teks) t += '\nTotal: ' + v.teks;
-      if(v.persen !== null && v.ada) t += '\nProgres material ≈ ' + v.persen + '% dari plan';
-      else if(!Object.keys(plan[o.id] || {}).length) t += '\nPlan belum ada di PLAN_IHLD';
-      if(!mh && o.detail) t += '\nCatatan: ' + rkEsc_(rkPotong_(o.detail, 160));
-      blok.push(t);
+  const log = rkBacaLog_(tanggal), plan = rkPlan_(), peta = {}, perDistrict = {};
+  Object.keys(log.hariIni).forEach(function(k){
+    const o = log.hariIni[k]; if(!REKAP_PROGRAM[o.prog]) return;
+    if(!peta[o.prog]) peta[o.prog] = rkPeta_(o.prog);
+    const d = peta[o.prog][o.id] || rkDistrikDariNama_(o.nama) || 'LAINNYA';
+    (perDistrict[d] = perDistrict[d] || []).push(o);
+  });
+  const urut = URUT_DISTRICT.filter(function(d){ return perDistrict[d]; }).concat(Object.keys(perDistrict).filter(function(d){ return URUT_DISTRICT.indexOf(d) < 0; }).sort());
+  const pesan = [];
+  urut.forEach(function(d){
+    const daftar = perDistrict[d], kepala = '<b>REKAP UPDATE PROGRESS · ' + rkEsc_(d) + '</b>\n' + rkEsc_(waktuTampil) + '\n' + daftar.length + ' LoP diupdate';
+    const blok = []; let no = 0;
+    Object.keys(REKAP_PROGRAM).forEach(function(prog){
+      const sub = daftar.filter(function(o){ return o.prog === prog; }).sort(function(a, b){ return b.n - a.n || String(a.nama).localeCompare(String(b.nama)); });
+      if(!sub.length) return;
+      blok.push('\n\n<b>▌' + rkEsc_(REKAP_PROGRAM[prog]) + '</b> · ' + sub.length + ' LoP');
+      sub.slice(0, REKAP_MAKS_LOP).forEach(function(o){ blok.push(rkBlokLop_(o, ++no, log.akum[prog + '|' + o.id], plan[o.id])); });
+      if(sub.length > REKAP_MAKS_LOP) blok.push('\n… dan ' + (sub.length - REKAP_MAKS_LOP) + ' LoP lain, lihat dashboard.');
     });
-    if(daftar.length > REKAP_MAKS_LOP) blok.push('\n… dan ' + (daftar.length - REKAP_MAKS_LOP) + ' LoP lain, lihat dashboard.');
-    /* pecah agar tiap pesan < 3800 karakter (batas Telegram 4096) */
     let cur = kepala; const bagian = [];
-    blok.forEach(function(b){ if((cur + b).length > 3800){ bagian.push(cur); cur = '<b>REKAP ' + rkEsc_(REKAP_PROGRAM[prog]) + ' (lanjutan)</b>\n' + b; } else cur += b; });
+    blok.forEach(function(b){ if((cur + b).length > 3800){ bagian.push(cur); cur = '<b>REKAP ' + rkEsc_(d) + ' (lanjutan)</b>' + b; } else cur += b; });
     bagian.push(cur);
-    bagian.forEach(function(t){ pesan.push({ prog: prog, route: ROUTE_TG[prog], teks: t }); });
+    bagian.forEach(function(t){ pesan.push({ district: d, teks: t }); });
   });
   return pesan;
 }
@@ -143,11 +183,11 @@ function rekap_(opsi){
   const pesan = rkSusun_(tanggal, rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB');
   const uji = rkProp_('TG_TEST_CHAT'), hasil = [];
   pesan.forEach(function(p){
-    let tujuan = SEMUA_KE_PATEN ? { chat: CHAT_PATEN } : p.route, status = 'kering';
+    let tujuan = { chat: CHAT_REKAP }, status = 'kering';
     if(opsi.tes){ if(!uji) throw new Error('TG_TEST_CHAT belum diisi di Script properties'); tujuan = { chat: uji }; }
     else if(uji && opsi.hormatiTes !== false){ tujuan = { chat: uji }; }
     if(!opsi.kering){ try{ rkKirim_(tujuan.chat, tujuan.thread, p.teks); status = 'terkirim'; }catch(e){ status = 'GAGAL: ' + e.message; } }
-    hasil.push({ prog: p.prog, ke: tujuan.chat + (tujuan.thread ? '#' + tujuan.thread : ''), status: status, teks: p.teks });
+    hasil.push({ district: p.district, ke: tujuan.chat + (tujuan.thread ? '#' + tujuan.thread : ''), status: status, teks: p.teks });
   });
   return { ok: true, tanggal: tanggal, jumlah: hasil.length, pesan: hasil };
 }
@@ -168,13 +208,13 @@ function doPost(e){ return doGet({ parameter: { action: 'rekap_kirim' } }); }
 function uji(){
   const r = rekap_({ kering: true });
   Logger.log('Preview rekap: ' + r.jumlah + ' pesan' + (rkProp_('TG_TOKEN') ? '' : ' (TG_TOKEN belum diisi)'));
-  r.pesan.forEach(function(p){ Logger.log('--- ' + p.prog + ' -> ' + p.ke + '\n' + p.teks.replace(/<[^>]+>/g, '')); });
+  r.pesan.forEach(function(p){ Logger.log('--- ' + p.district + ' -> ' + p.ke + '\n' + p.teks.replace(/<[^>]+>/g, '')); });
 }
-function kirimHarian(){ const r = rekap_({}); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
-function kirimTes(){ const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
+function kirimHarian(){ const r = rekap_({}); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
+function kirimTes(){ const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
 function rkKemarin_(){ return rkTgl_(new Date(Date.now() - 24 * 3600 * 1000)); }
-function kirimKemarin(){ const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update')); }
-function kirimTesKemarin(){ const r = rekap_({ tes: true, tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.prog + ': ' + p.status; })) : 'tidak ada update')); }
+function kirimKemarin(){ const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
+function kirimTesKemarin(){ const r = rekap_({ tes: true, tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
 /** Jalankan SEKALI dari editor: memunculkan jendela izin "layanan eksternal" dan mengecek token bot. */
 function izinkanTelegram(){
   const token = rkProp_('TG_TOKEN'); if(!token){ Logger.log('TG_TOKEN belum diisi di Script properties'); return; }
