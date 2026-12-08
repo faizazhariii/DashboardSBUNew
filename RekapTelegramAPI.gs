@@ -2,9 +2,9 @@
  * REKAP TELEGRAM  -  rekap update progress harian dari tim, dibroadcast lewat bot "Assistance ED" (@GOPT2SBUbot).
  * ---------------------------------------------------------------
  * Sumber : tab LOG_PROGRESS (isian tim di dashboard "Update Progress") + plan di tab PLAN_IHLD.
- * Isi    : per DISTRICT -> per tematik (TA, FH, HEM, OLO, MAI) -> per LoP yang diupdate hari ini:
+ * Isi    : per laporan (PT3, HEM, OLO) -> per DISTRICT -> per LoP yang diupdate hari ini:
  *          aktivitas (kolom pengupdate), status, material terpasang hari ini, akumulasi vs plan, dan catatan/detail terakhir.
- * Kirim  : ke grup PATEN, SATU PESAN PER DISTRICT (Medan, Binjai, Banda Aceh, Rantau Prapat, Pematang Siantar, Padang Sidempuan); tiap pesan berisi semua tematik.
+ * Kirim  : ke grup PATEN. Laporan PT3 (TA+FH+MAI), HEM, OLO -> masing-masing dipecah per DISTRICT (Medan, Binjai, Banda Aceh, Rantau Prapat, Pematang Siantar, Padang Sidempuan), satu pesan tiap distrik.
  * Izin   : token bot disimpan di Project Settings > Script properties > TG_TOKEN  (BUKAN di kode).
  * Tes    : Script property TG_TEST_CHAT = chat id japri kamu -> semua rekap masuk ke sana dulu, tidak ke grup.
  * Jadwal : jalankan pasangTriggerRekap() sekali (default tiap hari jam JAM_REKAP WIB).
@@ -13,7 +13,8 @@ const REKAP_JAM = 17;           // jam kirim otomatis (WIB)
 const REKAP_MAKS_LOP = 40;      // batas LoP per program di satu rekap
 const REKAP_SENYAP_KOSONG = true;
 const REKAP_PROGRAM = { TA: 'PT3 TA', FH: 'PT3 FH', HEM: 'HEM', OLO: 'OLO', MAI: 'PT3 MAI' };
-const CHAT_REKAP = '-5467675414';   // grup PATEN. Satu pesan per DISTRICT (semua tematik digabung di dalamnya)
+const CHAT_REKAP = '-5467675414';   // grup PATEN
+const LAPORAN = [ { nama: 'PT3', progs: ['TA', 'FH', 'MAI'] }, { nama: 'HEM', progs: ['HEM'] }, { nama: 'OLO', progs: ['OLO'] } ];   // satu laporan per kelompok, lalu dipecah per district
 const URUT_DISTRICT = ['MEDAN', 'BINJAI', 'BANDA ACEH', 'RANTAU PRAPAT', 'PEMATANG SIANTAR', 'PADANG SIDEMPUAN'];
 /* sumber distrik per program: sheet (gid), kolom ID, kolom distrik */
 const SUMBER_DISTRICT = {
@@ -137,31 +138,34 @@ function rkBlokLop_(o, no, akum, plan){
   return t;
 }
 
-/** Susun pesan: SATU pesan per DISTRICT (dipecah hanya bila > 3800 karakter). Return [{district, teks}] */
+/** Susun pesan: per LAPORAN (PT3 = TA+FH+MAI, HEM, OLO) lalu per DISTRICT; satu pesan tiap kombinasi (dipecah hanya bila > 3800 karakter). */
 function rkSusun_(tanggal, waktuTampil){
-  const log = rkBacaLog_(tanggal), plan = rkPlan_(), peta = {}, perDistrict = {};
-  Object.keys(log.hariIni).forEach(function(k){
-    const o = log.hariIni[k]; if(!REKAP_PROGRAM[o.prog]) return;
+  const log = rkBacaLog_(tanggal), plan = rkPlan_(), peta = {}, pesan = [];
+  const semua = Object.keys(log.hariIni).map(function(k){ return log.hariIni[k]; }).filter(function(o){ return REKAP_PROGRAM[o.prog]; });
+  semua.forEach(function(o){
     if(!peta[o.prog]) peta[o.prog] = rkPeta_(o.prog);
-    const d = peta[o.prog][o.id] || rkDistrikDariNama_(o.nama) || 'LAINNYA';
-    (perDistrict[d] = perDistrict[d] || []).push(o);
+    o.district = peta[o.prog][o.id] || rkDistrikDariNama_(o.nama) || 'LAINNYA';
   });
-  const urut = URUT_DISTRICT.filter(function(d){ return perDistrict[d]; }).concat(Object.keys(perDistrict).filter(function(d){ return URUT_DISTRICT.indexOf(d) < 0; }).sort());
-  const pesan = [];
-  urut.forEach(function(d){
-    const daftar = perDistrict[d], kepala = '<b>REKAP UPDATE PROGRESS · ' + rkEsc_(d) + '</b>\n' + rkEsc_(waktuTampil) + '\n' + daftar.length + ' LoP diupdate';
-    const blok = []; let no = 0;
-    Object.keys(REKAP_PROGRAM).forEach(function(prog){
-      const sub = daftar.filter(function(o){ return o.prog === prog; }).sort(function(a, b){ return b.n - a.n || String(a.nama).localeCompare(String(b.nama)); });
-      if(!sub.length) return;
-      blok.push('\n\n<b>▌' + rkEsc_(REKAP_PROGRAM[prog]) + '</b> · ' + sub.length + ' LoP');
-      sub.slice(0, REKAP_MAKS_LOP).forEach(function(o){ blok.push(rkBlokLop_(o, ++no, log.akum[prog + '|' + o.id], plan[o.id])); });
-      if(sub.length > REKAP_MAKS_LOP) blok.push('\n… dan ' + (sub.length - REKAP_MAKS_LOP) + ' LoP lain, lihat dashboard.');
+  LAPORAN.forEach(function(lap){
+    const milik = semua.filter(function(o){ return lap.progs.indexOf(o.prog) >= 0; }), perD = {};
+    milik.forEach(function(o){ (perD[o.district] = perD[o.district] || []).push(o); });
+    const urut = URUT_DISTRICT.filter(function(d){ return perD[d]; }).concat(Object.keys(perD).filter(function(d){ return URUT_DISTRICT.indexOf(d) < 0; }).sort());
+    urut.forEach(function(d){
+      const daftar = perD[d], judul = rkEsc_(lap.nama) + ' · ' + rkEsc_(d);
+      const kepala = '<b>REKAP UPDATE PROGRESS · ' + judul + '</b>\n' + rkEsc_(waktuTampil) + '\n' + daftar.length + ' LoP diupdate';
+      const blok = []; let no = 0;
+      lap.progs.forEach(function(prog){
+        const sub = daftar.filter(function(o){ return o.prog === prog; }).sort(function(a, b){ return b.n - a.n || String(a.nama).localeCompare(String(b.nama)); });
+        if(!sub.length) return;
+        if(lap.progs.length > 1) blok.push('\n\n<b>▌' + rkEsc_(REKAP_PROGRAM[prog]) + '</b> · ' + sub.length + ' LoP');
+        sub.slice(0, REKAP_MAKS_LOP).forEach(function(o){ blok.push(rkBlokLop_(o, ++no, log.akum[prog + '|' + o.id], plan[o.id])); });
+        if(sub.length > REKAP_MAKS_LOP) blok.push('\n… dan ' + (sub.length - REKAP_MAKS_LOP) + ' LoP lain, lihat dashboard.');
+      });
+      let cur = kepala; const bagian = [];
+      blok.forEach(function(b){ if((cur + b).length > 3800){ bagian.push(cur); cur = '<b>REKAP ' + judul + ' (lanjutan)</b>' + b; } else cur += b; });
+      bagian.push(cur);
+      bagian.forEach(function(t){ pesan.push({ district: lap.nama + ' ' + d, teks: t }); });
     });
-    let cur = kepala; const bagian = [];
-    blok.forEach(function(b){ if((cur + b).length > 3800){ bagian.push(cur); cur = '<b>REKAP ' + rkEsc_(d) + ' (lanjutan)</b>' + b; } else cur += b; });
-    bagian.push(cur);
-    bagian.forEach(function(t){ pesan.push({ district: d, teks: t }); });
   });
   return pesan;
 }
