@@ -608,7 +608,7 @@ const ModRekap = (function(){
  * ---------------------------------------------------------------
  * Sumber : tab LOG_PROGRESS (isian tim di dashboard "Update Progress") + plan di tab PLAN_IHLD.
  * Isi    : per program (TA, FH, HEM, OLO, MAI) -> per LoP yang diupdate hari ini:
- *          pengupdate, status, material terpasang hari ini, akumulasi vs plan, dan catatan/detail terakhir.
+ *          aktivitas (kolom pengupdate), status, material terpasang hari ini, akumulasi vs plan, dan catatan/detail terakhir.
  * Kirim  : saat ini SEMUA ke grup PATEN (SEMUA_KE_PATEN = true). Bila false: HEM, OLO, PT3 TA -> grup SINERGI (topik masing-masing);  PT3 FH, MAI -> grup PATEN.  (ubah di ROUTE_TG)
  * Izin   : token bot disimpan di Project Settings > Script properties > TG_TOKEN  (BUKAN di kode).
  * Tes    : Script property TG_TEST_CHAT = chat id japri kamu -> semua rekap masuk ke sana dulu, tidak ke grup.
@@ -635,7 +635,7 @@ function rkJson_(o){ return ContentService.createTextOutput(JSON.stringify(o)).s
 function rkEsc_(t){ return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function rkTgl_(d){ return Utilities.formatDate(d, 'Asia/Jakarta', 'yyyy-MM-dd'); }
 function rkNum_(n){ n = Math.round(Number(n) * 100) / 100; return String(n).replace('.', ','); }
-function rkSatuan_(k){ return /^ODP/i.test(k) ? 'unit' : (/^PU-S|^TIANG/i.test(k) ? 'btg' : (/^(adss|kabel|hdpe|kt|ADSS|TC-SM|TC-)/.test(k) ? 'm' : '')); }
+function rkSatuan_(k){ return /^ODP|^ODC|^PC-|^SC-OF|^PS-|^TC-02/i.test(k) ? 'unit' : (/^PU-S|^TIANG|^SS-TIANG/i.test(k) ? 'btg' : (/ADSS|^AC-OF|^KABEL|HDPE|^KT\d|^TC-SM|^DD-/i.test(k) ? 'm' : '')); }
 const HARI_ = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], BULAN_ = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 function rkTglIndo_(d){
   const w = new Date(d.getTime() + 7 * 3600 * 1000);   /* WIB tanpa bergantung timezone project */
@@ -705,13 +705,13 @@ function rkSusun_(tanggal, waktuTampil){
     const daftar = Object.keys(log.hariIni).map(function(k){ return log.hariIni[k]; }).filter(function(o){ return o.prog === prog; });
     if(!daftar.length && REKAP_SENYAP_KOSONG) return;
     daftar.sort(function(a, b){ return b.n - a.n || String(a.nama).localeCompare(String(b.nama)); });
-    const pelapor = {}; daftar.forEach(function(o){ Object.keys(o.oleh).forEach(function(x){ pelapor[x] = 1; }); });
     const kepala = '<b>REKAP UPDATE PROGRESS · ' + rkEsc_(REKAP_PROGRAM[prog]) + '</b>\n' + rkEsc_(waktuTampil) + '\n' +
-      (daftar.length ? daftar.length + ' LoP diupdate oleh ' + Object.keys(pelapor).length + ' orang' : 'Belum ada update hari ini');
+      (daftar.length ? daftar.length + ' LoP diupdate' : 'Belum ada update hari ini');
     const blok = [];
     daftar.slice(0, REKAP_MAKS_LOP).forEach(function(o, i){
       const v = rkVsPlan_(log.akum[prog + '|' + o.id] || {}, plan[o.id]);
-      let t = '\n<b>' + (i + 1) + '. ' + rkEsc_(rkPotong_(o.nama, 70)) + '</b>\n<code>' + rkEsc_(o.id) + '</code> · ' + rkEsc_(Object.keys(o.oleh).join(', ') || '-');
+      let t = '\n<b>' + (i + 1) + '. ' + rkEsc_(rkPotong_(o.nama, 70)) + '</b>\n<code>' + rkEsc_(o.id) + '</code>';
+      const akt = Object.keys(o.oleh).join(', '); if(akt) t += '\nAktivitas: ' + rkEsc_(rkPotong_(akt, 90));
       if(o.status || o.sub) t += '\nStatus: ' + rkEsc_([o.status, o.sub].filter(String).join(' / '));
       if(o.komit) t += '\nKomitmen GL: ' + rkEsc_(o.komit);
       const mh = rkMatHariIni_(o.mat); if(mh) t += '\nHari ini: ' + mh;
