@@ -4,7 +4,7 @@
  * Sumber : tab LOG_PROGRESS (isian tim di dashboard "Update Progress") + plan di tab PLAN_IHLD.
  * Isi    : per laporan (PT3, HEM, OLO) -> per DISTRICT -> per LoP yang diupdate hari ini:
  *          aktivitas (kolom pengupdate), status, material terpasang hari ini, akumulasi vs plan, dan catatan/detail terakhir.
- * Kirim  : ke grup PATEN. Laporan PT3 (TA+FH+MAI), HEM, OLO -> masing-masing dipecah per DISTRICT (Medan, Binjai, Banda Aceh, Rantau Prapat, Pematang Siantar, Padang Sidempuan), satu pesan tiap distrik.
+ * Kirim  : ke grup CHAT_REKAP (topik THREAD_REKAP). Laporan PT3 (TA+FH+MAI), HEM, OLO -> masing-masing dipecah per DISTRICT (Medan, Binjai, Banda Aceh, Rantau Prapat, Pematang Siantar, Padang Sidempuan), satu pesan tiap distrik.
  * Izin   : token bot disimpan di Project Settings > Script properties > TG_TOKEN  (BUKAN di kode).
  * Tes    : Script property TG_TEST_CHAT = chat id japri kamu -> semua rekap masuk ke sana dulu, tidak ke grup.
  * Jadwal : jalankan pasangTriggerRekap() sekali (default tiap hari jam JAM_REKAP WIB).
@@ -13,7 +13,8 @@ const REKAP_JAM = 17;           // jam kirim otomatis (WIB)
 const REKAP_MAKS_LOP = 40;      // batas LoP per program di satu rekap
 const REKAP_SENYAP_KOSONG = true;
 const REKAP_PROGRAM = { TA: 'PT3 TA', FH: 'PT3 FH', HEM: 'HEM', OLO: 'OLO', MAI: 'PT3 MAI' };
-const CHAT_REKAP = '-5467675414';   // grup PATEN
+const CHAT_REKAP = '-1003848148318';   // grup tujuan rekap
+const THREAD_REKAP = 1;                // topik (General = 1). Isi 0 bila grup bukan forum / tanpa topik
 const LAPORAN = [ { nama: 'PT3', progs: ['TA', 'FH', 'MAI'] }, { nama: 'HEM', progs: ['HEM'] }, { nama: 'OLO', progs: ['OLO'] } ];   // satu laporan per kelompok, lalu dipecah per district
 const URUT_DISTRICT = ['MEDAN', 'BINJAI', 'BANDA ACEH', 'RANTAU PRAPAT', 'PEMATANG SIANTAR', 'PADANG SIDEMPUAN'];
 /* sumber distrik per program: sheet (gid), kolom ID, kolom distrik */
@@ -174,8 +175,10 @@ function rkKirim_(chat, thread, teks){
   const token = rkProp_('TG_TOKEN'); if(!token) throw new Error('TG_TOKEN belum diisi di Script properties');
   const body = { chat_id: chat, text: teks, parse_mode: 'HTML', disable_web_page_preview: true };
   if(thread) body.message_thread_id = thread;
-  const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
-  const j = JSON.parse(res.getContentText() || '{}');
+  const kirim = function(b){ return JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', { method: 'post', contentType: 'application/json', payload: JSON.stringify(b), muteHttpExceptions: true }).getContentText() || '{}'); };
+  let j = kirim(body);
+  if(!j.ok && thread && /thread/i.test(j.description || '')){ delete body.message_thread_id; j = kirim(body); }   /* grup tanpa topik: ulangi tanpa thread */
+  const res = { getResponseCode: function(){ return ''; } };
   if(!j.ok) throw new Error('Telegram: ' + (j.description || res.getResponseCode()));
   return true;
 }
@@ -187,7 +190,7 @@ function rekap_(opsi){
   const pesan = rkSusun_(tanggal, rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB');
   const uji = rkProp_('TG_TEST_CHAT'), hasil = [];
   pesan.forEach(function(p){
-    let tujuan = { chat: CHAT_REKAP }, status = 'kering';
+    let tujuan = { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 }, status = 'kering';
     if(opsi.tes){ if(!uji) throw new Error('TG_TEST_CHAT belum diisi di Script properties'); tujuan = { chat: uji }; }
     else if(uji && opsi.hormatiTes !== false){ tujuan = { chat: uji }; }
     if(!opsi.kering){ try{ rkKirim_(tujuan.chat, tujuan.thread, p.teks); status = 'terkirim'; }catch(e){ status = 'GAGAL: ' + e.message; } }
