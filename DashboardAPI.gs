@@ -215,7 +215,7 @@ const ID_SOURCES = [
 const OUT_SS = '';
 /* BoQ lebih tua dari ini (hari) diambil ulang otomatis oleh sinkron berikutnya (menangkap revisi desain). */
 const REFRESH_DAYS = 14;
-const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD', TAB_MANUAL = 'PLAN_MANUAL', TAB_PRIO = 'PLAN_PRIORITAS';
+const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD', TAB_MANUAL = 'PLAN_MANUAL', TAB_PRIO = 'PLAN_PRIORITAS', TAB_KAT = 'PLAN_KATALOG';
 /* Satu LoP = satu baris. Kolom tetap di kiri, lalu satu kolom per designator (volume): ODP, TIANG, KABEL. */
 const FIXED = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'TOTAL BOQ (Rp)', 'TOTAL TIANG (unit)', 'TOTAL KABEL (m)', 'TOTAL ODP (unit)', 'KML', 'KML LINK'];
 
@@ -262,16 +262,17 @@ function parseBoq_(ssXml, sheetXml){
   keys.forEach(function(r){ Object.keys(rows[r]).forEach(function(c){ const v = rows[r][c]; if(typeof v === 'string'){
     if(!nama && /^PROJECT\s*:/i.test(v)) nama = v.replace(/^PROJECT\s*:\s*/i, '').trim();
     if(!hdr && v.trim().toUpperCase() === 'VOL'){ volCol = +c; hdr = r; } } }); });
-  const items = []; let tm = 0, tj = 0;
+  const plain = {}, mat = {}; let tm = 0, tj = 0;
   keys.forEach(function(r){
     if(r <= hdr + 1) return; const row = rows[r], des = row[2], vol = row[volCol];
     if(typeof des !== 'string' || typeof vol !== 'number' || !(vol > 0)) return;
-    const mat = Number(row[volCol + 1]) || 0, jasa = Number(row[volCol + 2]) || 0; tm += mat; tj += jasa;
-    /* BoQ OLO/HEM (amandemen kontrak) berkode M-xxx (material) dan J-xxx (jasa) dengan volume sama: hitung M- saja, buang awalan. */
-    let dn = des.trim(); if(/^J-/i.test(dn)) return; dn = dn.replace(/^M-/i, '');
-    const ura = String(row[3] || '').trim(), kat = kategori_(dn, ura); if(!kat) return;
-    items.push({ kat: kat, des: dn, uraian: ura, satuan: String(row[4] || '').trim(), vol: vol, mat: mat, jasa: jasa });
+    const m = Number(row[volCol + 1]) || 0, jasa = Number(row[volCol + 2]) || 0; tm += m; tj += jasa;
+    let dn = des.trim(); if(/^J-/i.test(dn)) return;                     /* baris jasa: volume sama dengan materialnya, jangan dobel */
+    const isM = /^M-/i.test(dn); dn = dn.replace(/^M-/i, '');
+    const it = { kat: kategori_(dn, '') || 'LAIN', des: dn, uraian: String(row[3] || '').replace(/^(Pengadaan|Pemasangan)\s+/i, '').trim(), satuan: String(row[4] || '').trim(), vol: vol, mat: m, jasa: jasa };
+    (isM ? mat : plain)[desKey_(dn)] = it;                                 /* kunci sama: volume ditambah */
   });
+  const items = []; Object.keys(plain).forEach(function(k){ items.push(plain[k]); }); Object.keys(mat).forEach(function(k){ if(!plain[k]) items.push(mat[k]); });   /* kode polos menang atas M- */
   return { nama: nama, items: items, totalMat: tm, totalJasa: tj };
 }
 function parseBoqBase64_(b64){
@@ -397,6 +398,16 @@ function planPrio_(b){
   return { ok: true, diminta: ids.length, antrean: out.length };
 }
 
+/* ---------- katalog designator: uraian + satuan (dibaca dashboard untuk label material) ---------- */
+function katalogUpdate_(items){
+  if(!items.length) return; const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(TAB_KAT);
+  if(!sh){ sh = ss.insertSheet(TAB_KAT); sh.getRange(1, 1, 1, 3).setValues([['DESIGNATOR', 'URAIAN', 'SATUAN']]); sh.setFrozenRows(1); }
+  const n = sh.getLastRow(), cur = {}; if(n >= 2) sh.getRange(2, 1, n - 1, 3).getValues().forEach(function(r){ cur[desKey_(r[0])] = [r[0], r[1], r[2]]; });
+  let ch = false; items.forEach(function(x){ const k = desKey_(x.des); if(!cur[k] || (!cur[k][1] && x.uraian)){ cur[k] = [x.des, String(x.uraian || '').slice(0, 90), x.satuan || '']; ch = true; } });
+  if(!ch) return; const rows = Object.keys(cur).sort().map(function(k){ return cur[k]; });
+  sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, rows.length), 3).clearContent(); sh.getRange(2, 1, rows.length, 3).setValues(rows);
+}
+
 function doGet(e){
   const p = (e && e.parameter) || {}; if(!pinOk_(p.pin)) return json_({ ok: false, err: 'PIN salah' });
   if(p.action === 'ids'){
@@ -415,14 +426,14 @@ function doPost(e){
     if(b.action === 'plan_set') return json_(planSet_(b));
     if(b.action === 'plan_prio') return json_(planPrio_(b));
     if(b.action !== 'put') return json_({ ok: false, err: 'aksi tidak dikenal' });
-    const sh = planSheet_(), now = new Date(), ups = [], res = [];
+    const sh = planSheet_(), now = new Date(), ups = [], res = [], katItems = [];
     (b.items || []).forEach(function(it){
       const id = String(it.id), u = { id: id, boqStat: 'KOSONG', kmlStat: 'KOSONG', des: {}, nama: '', totalBoq: '', kmlLink: '' };
-      try{ if(it.boq){ const r = parseBoqBase64_(it.boq); u.nama = r.nama; u.totalBoq = r.totalMat + r.totalJasa; r.items.forEach(function(x){ const k = desKey_(x.des); u.des[k] = (u.des[k] || 0) + x.vol; }); u.boqStat = 'OK'; } }catch(err){ u.boqStat = 'GAGAL: ' + err.message; }
+      try{ if(it.boq){ const r = parseBoqBase64_(it.boq); u.nama = r.nama; u.totalBoq = r.totalMat + r.totalJasa; r.items.forEach(function(x){ const k = desKey_(x.des); u.des[k] = (u.des[k] || 0) + x.vol; katItems.push(x); }); u.boqStat = 'OK'; } }catch(err){ u.boqStat = 'GAGAL: ' + err.message; }
       try{ if(it.kml){ u.kmlLink = saveKml_(id, it.kml).url; u.kmlStat = 'OK'; } }catch(err){ u.kmlStat = 'GAGAL: ' + err.message; }
       ups.push(u); res.push({ id: id, boq: u.boqStat, kml: u.kmlStat, kolom: Object.keys(u.des).length });
     });
-    writeTable_(sh, applyUpdates_(readTable_(sh), ups, now));
+    writeTable_(sh, applyUpdates_(readTable_(sh), ups, now)); try{ katalogUpdate_(katItems); }catch(err){}
     return json_({ ok: true, hasil: res });
   }catch(err){ return json_({ ok: false, err: String(err && err.message || err) }); }
   finally{ lock.releaseLock(); }

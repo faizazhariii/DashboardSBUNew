@@ -32,7 +32,12 @@
   /* ---- plan dari desain iHLD (tab PLAN_IHLD, 1 LoP = 1 baris, 1 kolom per designator) ---- */
   var IHLD_GID = '711597840';
   var katOf = function(d){ return /^ODP/i.test(d) ? 'ODP' : (/^PU-S/i.test(d) ? 'TIANG' : (/^(AC|DC)-OF/i.test(d) ? 'KABEL' : '')); };
-  var unitOf = function(d){ var k = katOf(d); return k === 'KABEL' ? 'm' : (k === 'TIANG' ? 'btg' : 'unit'); };
+  var unitOf = function(d){
+    var c = S.kat && S.kat[String(d).trim().toUpperCase()], sat = c && String(c.u || '').toLowerCase();
+    if(sat) return sat === 'meter' ? 'm' : (sat === 'unit' ? (/^PU-S/i.test(d) ? 'btg' : 'unit') : sat);
+    var k = katOf(d); return k === 'KABEL' ? 'm' : (k === 'TIANG' ? 'btg' : (k === 'ODP' ? 'unit' : 'pcs'));
+  };
+  var katNm = function(d){ var c = S.kat && S.kat[String(d).trim().toUpperCase()]; return c ? c.n : ''; };
   function ihldMats(id){
     var o = S.ihld[id]; if(!o) return null; var c = S.ihldMats[id]; if(c) return c;
     c = S.ihldCols.filter(function(d){ return o[d] > 0; }).map(function(d){ return { k:d, h:d, u:unitOf(d) }; });
@@ -44,7 +49,7 @@
   var fmt = function(n){ return n ? n.toLocaleString('id-ID') : '—'; };
   /* hanya LoP tahap Instalasi (5) dan Finish Instalasi / F. Instalasi (6) yang bisa diupdate */
   var eligible = function(st){ var t = strip(st).toUpperCase(), m = String(st||'').match(/^\s*(\d+)/), n = m ? +m[1] : -1; return t === 'INSTALASI' || t === 'FINISH INSTALASI' || t === 'F. INSTALASI' || n === 5 || n === 6; };
-  var S = { pe:null, witel:'', ihld:{}, ihldCols:[], ihldMats:{}, ihldDate:{}, ihldState:'', over:{}, akum:{}, plan:{}, planState:{}, showAll:false, prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
+  var S = { kat:{}, katState:'', pe:null, witel:'', ihld:{}, ihldCols:[], ihldMats:{}, ihldDate:{}, ihldState:'', over:{}, akum:{}, plan:{}, planState:{}, showAll:false, prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
   var esc = function(t){ return (t==null?'':String(t)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
   var strip = function(s){ return String(s||'').replace(/^\s*\d+(?:\.\d+)*[\.\-\)]?\s*/, '').trim() || String(s||''); };
   var api = function(){ return (PROGRESS_API_URL || ls(LS.url) || '').trim(); };   /* URL tertanam menang atas pengaturan lama di browser */
@@ -154,7 +159,7 @@
     var rows = mats().map(function(m){
       var pl = plan ? num(plan[m.k]) : 0, tot = num(ak[m.k]), pct = pl ? Math.min(100, Math.round(tot / pl * 100)) : null;
       if(plan && !pl && !tot) return '';   // material yang tidak ada di plan disembunyikan
-      return '<tr><td>'+m.h+' <span style="color:#8a94a3">('+m.u+')</span>'+(pct !== null ? '<div class="pg-bar"><i style="width:'+pct+'%"></i></div>' : '')+'</td><td>'+fmt(pl)+'</td><td>'+fmt(tot)+(pct !== null ? ' <span style="color:#5b6675">('+pct+'%)</span>' : '')+'</td><td><input type="number" step="any" id="pgM_'+m.k+'" placeholder="0"></td></tr>'; }).join('');
+      return '<tr><td>'+m.h+' <span style="color:#8a94a3">('+m.u+')</span>'+(katNm(m.k) ? '<div style="font-size:11px;color:#8a94a3;line-height:1.25;">'+esc(katNm(m.k))+'</div>' : '')+(pct !== null ? '<div class="pg-bar"><i style="width:'+pct+'%"></i></div>' : '')+'</td><td>'+fmt(pl)+'</td><td>'+fmt(tot)+(pct !== null ? ' <span style="color:#5b6675">('+pct+'%)</span>' : '')+'</td><td><input type="number" step="any" id="pgM_'+m.k+'" placeholder="0"></td></tr>'; }).join('');
     return head +
       '<div><label style="display:flex;align-items:center;gap:8px;">Progres material <button type="button" class="pg-cfg" id="pgPlanRef" style="margin-left:auto;" title="Minta BoQ terbaru dari iHLD (diambil saat sinkron iHLD berikutnya)">Ambil ulang</button><button type="button" class="pg-cfg" id="pgPlanEdit">Edit plan</button></label>' + (planNote ? '<div style="font-size:11px;color:#9a6200;">'+planNote+'</div>' : '') + (planSrc ? '<div style="font-size:11px;color:#1f7a45;">'+esc(planSrc)+'</div>' : '') +
       '<table class="pg-mat"><thead><tr><th>Material</th><th>Plan</th><th>Terpasang</th><th>+ Hari ini</th></tr></thead><tbody>'+(rows || '<tr><td colspan="4" style="text-align:center;color:#5b6675;">Tidak ada material di plan.</td></tr>')+'</tbody></table>' +
@@ -185,9 +190,9 @@
   function pePull(){ if(!S.pe) return; S.pe.order.forEach(function(k, i){ var e = document.getElementById('pgPE_' + i); if(e){ var n = parseFloat(e.value); S.pe.vals[k] = isNaN(n) ? 0 : n; } }); }
   function peHtml(){
     var pe = S.pe, rows = pe.order.map(function(k, i){
-      return '<tr><td>'+esc(k)+' <span style="color:#8a94a3">('+unitOf(k)+')</span></td><td style="width:110px;"><input type="number" step="any" min="0" id="pgPE_'+i+'" value="'+esc(pe.vals[k])+'"></td><td style="width:34px;text-align:center;"><button type="button" class="pg-cfg" data-pedel="'+i+'" title="Hapus" style="padding:2px 9px;">×</button></td></tr>'; }).join('');
-    var cand = (S.ihldCols || []).filter(function(c){ return pe.order.indexOf(c) < 0; }), grp = { ODP:[], TIANG:[], KABEL:[] };
-    cand.forEach(function(c){ var k = katOf(c); if(grp[k]) grp[k].push(c); });
+      return '<tr><td>'+esc(k)+' <span style="color:#8a94a3">('+unitOf(k)+')</span>'+(katNm(k) ? '<div style="font-size:11px;color:#8a94a3;">'+esc(katNm(k))+'</div>' : '')+'</td><td style="width:110px;"><input type="number" step="any" min="0" id="pgPE_'+i+'" value="'+esc(pe.vals[k])+'"></td><td style="width:34px;text-align:center;"><button type="button" class="pg-cfg" data-pedel="'+i+'" title="Hapus" style="padding:2px 9px;">×</button></td></tr>'; }).join('');
+    var cand = (S.ihldCols || []).filter(function(c){ return pe.order.indexOf(c) < 0; }), grp = { ODP:[], TIANG:[], KABEL:[], LAINNYA:[] };
+    cand.forEach(function(c){ grp[katOf(c) || 'LAINNYA'].push(c); });
     var opts = Object.keys(grp).filter(function(g){ return grp[g].length; }).map(function(g){ return '<optgroup label="'+g+'">'+grp[g].map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join('')+'</optgroup>'; }).join('');
     return '<div class="pg-pe"><label>Edit plan material</label>' +
       '<table class="pg-mat"><thead><tr><th>Material</th><th>Plan</th><th></th></tr></thead><tbody>'+(rows || '<tr><td colspan="3" style="text-align:center;color:#5b6675;">Belum ada plan. Tambah material di bawah.</td></tr>')+'</tbody></table>' +
@@ -256,6 +261,17 @@
     var pr = S.prog; if(!api() || S._ovLoading === pr) return; S._ovLoading = pr;
     call({ action:'latest', program:pr }).then(function(j){ S._ovLoading = null; if(j.ok){ S.over[pr] = j.items || {}; S.akum[pr] = j.akum || {}; if(S.prog === pr) render(); } }).catch(function(){ S._ovLoading = null; });
   }
+  function loadKatalog(){
+    if(S.katState) return; S.katState = 'loading';
+    (async function(){
+      try{
+        var res = await universalFetch('https://docs.google.com/spreadsheets/d/' + PLAN_SHEET + '/gviz/tq?tqx=out:csv&sheet=PLAN_KATALOG', {cache:'no-store'}); if(!res.ok) throw new Error('HTTP ' + res.status);
+        var d = Papa.parse(await res.text(), {header:false, skipEmptyLines:true}).data;
+        d.forEach(function(r, i){ if(i && r[0]) S.kat[String(r[0]).trim().toUpperCase()] = { n:String(r[1] || ''), u:String(r[2] || '') }; });
+        S.katState = 'ok'; S.ihldMats = {}; render();
+      }catch(e){ S.katState = ''; }
+    })();
+  }
   function loadIhld(){
     if(S.ihldState === 'loading' || (S.ihldAt && Date.now() - S.ihldAt < 120000)) return; S.ihldState = 'loading';
     var u = 'https://docs.google.com/spreadsheets/d/' + PLAN_SHEET + '/gviz/tq?tqx=out:csv&gid=' + IHLD_GID;
@@ -309,5 +325,5 @@
       ['pgDet'].concat(mats().map(function(m){ return 'pgM_' + m.k; })).forEach(function(id){ var e = document.getElementById(id); if(e) e.value = ''; });
     }).catch(function(e){ S.busy = false; setMsg('Gagal menyimpan: ' + e.message + '. Isianmu masih ada, bisa disalin dulu.', 'err'); render(); });
   }
-  window.progOpen = function(){ render(); loadOver(); loadPlan(); loadIhld(); setTimeout(autoPrio, 3500); };
+  window.progOpen = function(){ render(); loadOver(); loadPlan(); loadIhld(); loadKatalog(); setTimeout(autoPrio, 3500); };
 })();
