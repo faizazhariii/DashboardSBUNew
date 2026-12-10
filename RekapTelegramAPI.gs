@@ -194,7 +194,8 @@ function rkKirim_(chat, thread, teks){
 function rekap_(opsi){
   opsi = opsi || {};
   const sekarang = new Date(), tanggal = opsi.tanggal || rkTgl_(sekarang);
-  const pesan = rkSusun_(tanggal, rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB');
+  let pesan = rkSusun_(tanggal, rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB');
+  if(opsi.wil) pesan = pesan.filter(function(p){ return p.wil === opsi.wil; });   /* hanya satu district */
   const uji = rkProp_('TG_TEST_CHAT'), hasil = [];
   pesan.forEach(function(p){
     let tujuan = ROUTE_DISTRICT[p.wil] || { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 }, status = 'kering';
@@ -225,6 +226,7 @@ function uji(){
   r.pesan.forEach(function(p){ Logger.log('--- ' + p.district + ' -> ' + p.ke + '\n' + p.teks.replace(/<[^>]+>/g, '')); });
 }
 function kirimHarian(){ const r = rekap_({}); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
+function kirimBinjai(){ const r = rekap_({ wil: 'BINJAI' }); Logger.log(r.tanggal + ' BINJAI: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Binjai hari ini, tidak ada yang dikirim')); }
 function kirimTes(){ const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
 function rkKemarin_(){ return rkTgl_(new Date(Date.now() - 24 * 3600 * 1000)); }
 function kirimKemarin(){ const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
@@ -303,4 +305,4 @@ function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
-const ext_ = { komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { kirimBinjai: kirimBinjai, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
