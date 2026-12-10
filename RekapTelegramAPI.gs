@@ -17,7 +17,8 @@ const CHAT_REKAP = '-1003848148318';   // grup tujuan rekap
 const ROUTE_DISTRICT = {            // tujuan khusus per district (selain itu pakai CHAT_REKAP / THREAD_REKAP). Contoh: 'BINJAI': { chat: '-5173217944', thread: 0 }
 };
 const THREAD_REKAP = 1;                // topik (General = 1). Isi 0 bila grup bukan forum / tanpa topik
-const LAPORAN = [ { nama: 'PT3', progs: ['TA', 'FH', 'MAI'] }, { nama: 'HEM', progs: ['HEM'] }, { nama: 'OLO', progs: ['OLO'] } ];   // satu laporan per kelompok, lalu dipecah per district
+const LAPORAN = [ { nama: 'PT3', progs: ['TA', 'FH', 'MAI'] } ];   // HEM & OLO dinonaktifkan dulu; aktifkan lagi dengan menambah { nama: 'HEM', progs: ['HEM'] }, { nama: 'OLO', progs: ['OLO'] }
+//   // satu laporan per kelompok, lalu dipecah per district
 const URUT_DISTRICT = ['MEDAN', 'BINJAI', 'BANDA ACEH', 'RANTAU PRAPAT', 'PEMATANG SIANTAR', 'PADANG SIDEMPUAN'];
 /* sumber distrik per program: sheet (gid), kolom ID, kolom distrik */
 const SUMBER_DISTRICT = {
