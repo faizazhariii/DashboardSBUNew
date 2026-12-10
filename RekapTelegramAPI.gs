@@ -231,6 +231,24 @@ function kirimTes(){ const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': 
 function rkKemarin_(){ return rkTgl_(new Date(Date.now() - 24 * 3600 * 1000)); }
 function kirimKemarin(){ const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
 function kirimTesKemarin(){ const r = rekap_({ tes: true, tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
+/** Diagnosa: cek token, tiap grup tujuan (ada/tidaknya bot di dalamnya), TG_TEST_CHAT, lalu kirim pesan tes ke grup rekap. Baca hasilnya di Execution log. */
+function cekTelegram(){
+  const token = rkProp_('TG_TOKEN'); if(!token){ Logger.log('X TG_TOKEN belum diisi di Script properties'); return; }
+  const api = function(m, p){ try{ return JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/' + m, { method: 'post', contentType: 'application/json', payload: JSON.stringify(p || {}), muteHttpExceptions: true }).getContentText() || '{}'); }catch(e){ return { ok: false, description: String(e.message || e) }; } };
+  const me = api('getMe'); if(!me.ok){ Logger.log('X Token ditolak Telegram: ' + me.description); return; }
+  Logger.log('OK Bot: @' + me.result.username);
+  const uji = rkProp_('TG_TEST_CHAT');
+  Logger.log(uji ? '!! TG_TEST_CHAT TERISI (' + uji + ') -> SEMUA rekap/laporan masuk ke chat itu, BUKAN ke grup. Hapus propertinya agar kirim ke grup.' : 'OK TG_TEST_CHAT kosong (kirim ke grup).');
+  const daftar = [{ n: 'Grup rekap', id: CHAT_REKAP, th: THREAD_REKAP || 0 }];
+  Object.keys(ROUTE_DISTRICT).forEach(function(k){ daftar.push({ n: 'Distrik ' + k, id: ROUTE_DISTRICT[k].chat, th: ROUTE_DISTRICT[k].thread || 0 }); });
+  daftar.forEach(function(g){
+    const c = api('getChat', { chat_id: g.id });
+    if(!c.ok){ Logger.log('X ' + g.n + ' (' + g.id + '): ' + c.description + '  -> bot belum jadi anggota grup ini, atau chat id salah'); return; }
+    const m = api('getChatMember', { chat_id: g.id, user_id: me.result.id });
+    Logger.log('OK ' + g.n + ': "' + (c.result.title || '') + '" tipe ' + c.result.type + (c.result.is_forum ? ' (forum/topik)' : '') + ' | status bot: ' + (m.ok ? m.result.status : m.description) + (g.th ? ' | topik ' + g.th : ''));
+    try{ rkKirim_(g.id, g.th, 'Tes koneksi bot ED Assistance. Abaikan pesan ini.'); Logger.log('OK pesan tes terkirim ke ' + g.n); }catch(e){ Logger.log('X pesan tes GAGAL ke ' + g.n + ': ' + e.message); }
+  });
+}
 /** Jalankan SEKALI dari editor: memunculkan jendela izin "layanan eksternal" dan mengecek token bot. */
 function izinkanTelegram(){
   const token = rkProp_('TG_TOKEN'); if(!token){ Logger.log('TG_TOKEN belum diisi di Script properties'); return; }
@@ -305,4 +323,4 @@ function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
-const ext_ = { kirimBinjai: kirimBinjai, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { cek: cekTelegram, kirimBinjai: kirimBinjai, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
