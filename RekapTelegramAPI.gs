@@ -225,12 +225,14 @@ function uji(){
   Logger.log('Preview rekap: ' + r.jumlah + ' pesan' + (rkProp_('TG_TOKEN') ? '' : ' (TG_TOKEN belum diisi)'));
   r.pesan.forEach(function(p){ Logger.log('--- ' + p.district + ' -> ' + p.ke + '\n' + p.teks.replace(/<[^>]+>/g, '')); });
 }
-function kirimHarian(){ const r = rekap_({}); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
+/** Urutan laporan: (1) komitmen PT3 (LoP & port per tahap), (2) rekap volume yang diupdate dari web. Komitmen gagal tidak menghentikan rekap. */
+function rkKomitmenDulu_(opsi){ try{ kirimKomitmen_(opsi); }catch(e){ Logger.log('Komitmen PT3 GAGAL: ' + e.message); } }
+function kirimHarian(){ rkKomitmenDulu_({}); const r = rekap_({}); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
 function kirimBinjai(){ const r = rekap_({ wil: 'BINJAI' }); Logger.log(r.tanggal + ' BINJAI: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Binjai hari ini, tidak ada yang dikirim')); }
-function kirimTes(){ const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
+function kirimTes(){ rkKomitmenDulu_({ tes: true }); const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
 function rkKemarin_(){ return rkTgl_(new Date(Date.now() - 24 * 3600 * 1000)); }
-function kirimKemarin(){ const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
-function kirimTesKemarin(){ const r = rekap_({ tes: true, tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
+function kirimKemarin(){ rkKomitmenDulu_({}); const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
+function kirimTesKemarin(){ rkKomitmenDulu_({ tes: true }); const r = rekap_({ tes: true, tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
 /** Diagnosa: cek token, tiap grup tujuan (ada/tidaknya bot di dalamnya), TG_TEST_CHAT, lalu kirim pesan tes ke grup rekap. Baca hasilnya di Execution log. */
 function cekTelegram(){
   const token = rkProp_('TG_TOKEN'); if(!token){ Logger.log('X TG_TOKEN belum diisi di Script properties'); return; }
