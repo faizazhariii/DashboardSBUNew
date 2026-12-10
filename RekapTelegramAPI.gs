@@ -4,7 +4,7 @@
  * Sumber : tab LOG_PROGRESS (isian tim di dashboard "Update Progress") + plan di tab PLAN_IHLD.
  * Isi    : per laporan (PT3, HEM, OLO) -> per DISTRICT -> per LoP yang diupdate hari ini:
  *          aktivitas (kolom pengupdate), status, material terpasang hari ini, akumulasi vs plan, dan catatan/detail terakhir.
- * Kirim  : ke grup CHAT_REKAP (topik THREAD_REKAP). Laporan PT3 (TA+FH+MAI), HEM, OLO -> masing-masing dipecah per DISTRICT (Medan, Binjai, Banda Aceh, Rantau Prapat, Pematang Siantar, Padang Sidempuan), satu pesan tiap distrik.
+ * Kirim  : ke grup CHAT_REKAP (topik THREAD_REKAP); district di ROUTE_DISTRICT (mis. BINJAI) ke grupnya sendiri. Laporan PT3 (TA+FH+MAI), HEM, OLO -> masing-masing dipecah per DISTRICT (Medan, Binjai, Banda Aceh, Rantau Prapat, Pematang Siantar, Padang Sidempuan), satu pesan tiap distrik.
  * Izin   : token bot disimpan di Project Settings > Script properties > TG_TOKEN  (BUKAN di kode).
  * Tes    : Script property TG_TEST_CHAT = chat id japri kamu -> semua rekap masuk ke sana dulu, tidak ke grup.
  * Jadwal : jalankan pasangTriggerRekap() sekali (default tiap hari jam JAM_REKAP WIB).
@@ -14,6 +14,9 @@ const REKAP_MAKS_LOP = 40;      // batas LoP per program di satu rekap
 const REKAP_SENYAP_KOSONG = true;
 const REKAP_PROGRAM = { TA: 'PT3 TA', FH: 'PT3 FH', HEM: 'HEM', OLO: 'OLO', MAI: 'PT3 MAI' };
 const CHAT_REKAP = '-1003848148318';   // grup tujuan rekap
+const ROUTE_DISTRICT = {            // tujuan khusus per district (selain itu pakai CHAT_REKAP / THREAD_REKAP)
+  'BINJAI': { chat: '-5173217944', thread: 0 }
+};
 const THREAD_REKAP = 1;                // topik (General = 1). Isi 0 bila grup bukan forum / tanpa topik
 const LAPORAN = [ { nama: 'PT3', progs: ['TA', 'FH', 'MAI'] }, { nama: 'HEM', progs: ['HEM'] }, { nama: 'OLO', progs: ['OLO'] } ];   // satu laporan per kelompok, lalu dipecah per district
 const URUT_DISTRICT = ['MEDAN', 'BINJAI', 'BANDA ACEH', 'RANTAU PRAPAT', 'PEMATANG SIANTAR', 'PADANG SIDEMPUAN'];
@@ -170,7 +173,7 @@ function rkSusun_(tanggal, waktuTampil){
       let cur = kepala; const bagian = [];
       blok.forEach(function(b){ if((cur + b).length > 3800){ bagian.push(cur); cur = '<b>REKAP ' + judul + ' (lanjutan)</b>' + b; } else cur += b; });
       bagian.push(cur);
-      bagian.forEach(function(t){ pesan.push({ district: lap.nama + ' ' + d, teks: t }); });
+      bagian.forEach(function(t){ pesan.push({ district: lap.nama + ' ' + d, wil: d, teks: t }); });
     });
   });
   return pesan;
@@ -195,7 +198,7 @@ function rekap_(opsi){
   const pesan = rkSusun_(tanggal, rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB');
   const uji = rkProp_('TG_TEST_CHAT'), hasil = [];
   pesan.forEach(function(p){
-    let tujuan = { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 }, status = 'kering';
+    let tujuan = ROUTE_DISTRICT[p.wil] || { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 }, status = 'kering';
     if(opsi.tes){ if(!uji) throw new Error('TG_TEST_CHAT belum diisi di Script properties'); tujuan = { chat: uji }; }
     else if(uji && opsi.hormatiTes !== false){ tujuan = { chat: uji }; }
     if(!opsi.kering){ try{ rkKirim_(tujuan.chat, tujuan.thread, p.teks); status = 'terkirim'; }catch(e){ status = 'GAGAL: ' + e.message; } }
