@@ -872,6 +872,7 @@ function pasangTrigger(){
 
 /* ================= LAPORAN: KOMITMEN GOLIVE PT3 BULAN INI (LoP & port per tahap) ================= */
 const KM_SUMBER = [ { k: 'TA', gid: 1041674095 } ];   // FH dinonaktifkan dulu; aktifkan lagi dengan menambah { k: 'FH', gid: 745436831 }
+const KM_WIL = 'BINJAI';   // filter district laporan komitmen; kosongkan ('') untuk semua district
 const BLN_INDO_ = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const BLN_KEY_ = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
 function kmBulan_(v){   /* return {m, y|null} atau null */
@@ -891,10 +892,11 @@ function kmHitung_(){
   KM_SUMBER.forEach(function(src){
     const sh = sheets.filter(function(x){ return x.getSheetId() === src.gid; })[0]; if(!sh) throw new Error('Sheet ' + src.k + ' tidak ditemukan');
     const v = sh.getDataRange().getValues(), h = v[0].map(function(x){ return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); });
-    const ci = { id: h.indexOf('ID-IHLD'), st: h.indexOf('STATUS'), port: h.indexOf('PORT PLAN'), km: h.indexOf('KOMITMEN GOLIVE') };
+    const ci = { id: h.indexOf('ID-IHLD'), st: h.indexOf('STATUS'), port: h.indexOf('PORT PLAN'), km: h.indexOf('KOMITMEN GOLIVE') }; const cw = KM_WIL ? h.indexOf('BRANCH FMC') : -1; if(KM_WIL && cw < 0) throw new Error('Kolom BRANCH FMC tidak ada di sheet ' + src.k);
     Object.keys(ci).forEach(function(k){ if(ci[k] < 0) throw new Error('Kolom ' + k + ' tidak ada di sheet ' + src.k); });
     for(let i = 1; i < v.length; i++){
       const r = v[i]; if(!String(r[ci.id]).trim()) continue;
+      if(KM_WIL && rkNormDistrict_(r[cw]) !== KM_WIL) continue;
       const b = kmBulan_(r[ci.km]); if(!b || b.m !== bln || (b.y && b.y !== thn)) continue;
       const st = String(r[ci.st]).trim() || '(tanpa status)', a = agg[st] = agg[st] || { ta: [0, 0], fh: [0, 0] };
       const p = Number(String(r[ci.port]).replace(/[^\d]/g, '')) || 0, t = a[src.k.toLowerCase()]; t[0]++; t[1] += p;
@@ -913,7 +915,7 @@ function kmSusun_(){
     return kmJudulTahap_(k).slice(0, 20).padEnd(21) + String(lop).padStart(4) + kmRibu_(port).padStart(9);
   });
   const w = new Date();
-  let t = '<b>KOMITMEN GOLIVE PT3 TA · ' + BLN_INDO_[d.bln - 1].toUpperCase() + ' ' + d.thn + '</b>\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\nPT3 TA · port = PORT PLAN\n\n';
+  let t = '<b>KOMITMEN GOLIVE PT3 TA' + (KM_WIL ? ' · ' + KM_WIL : '') + ' · ' + BLN_INDO_[d.bln - 1].toUpperCase() + ' ' + d.thn + '</b>\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\nPT3 TA' + (KM_WIL ? ' · district ' + KM_WIL : '') + ' · port = PORT PLAN\n\n';
   t += '<pre>' + 'Tahap'.padEnd(21) + '  LoP     Port\n' + baris.join('\n') + '\n' + 'TOTAL'.padEnd(21) + String(tot.lop).padStart(4) + kmRibu_(tot.port).padStart(9) + '</pre>\n\n';
   t += '<b>Sudah golive:</b> ' + golive[0] + ' LoP · ' + kmRibu_(golive[1]) + ' port\n<b>Tinggal dikejar:</b> ' + jalan[0] + ' LoP · ' + kmRibu_(jalan[1]) + ' port';
   if(drop[0]) t += '\n<i>Drop masih berkomitmen: ' + drop[0] + ' LoP · ' + kmRibu_(drop[1]) + ' port (komitmen lama, cek ulang)</i>';
