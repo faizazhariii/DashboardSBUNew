@@ -619,7 +619,8 @@ const REKAP_MAKS_LOP = 40;      // batas LoP per program di satu rekap
 const REKAP_SENYAP_KOSONG = true;
 const REKAP_PROGRAM = { TA: 'PT3 TA', FH: 'PT3 FH', HEM: 'HEM', OLO: 'OLO', MAI: 'PT3 MAI' };
 const CHAT_REKAP = '-1003848148318';   // grup tujuan rekap
-const ROUTE_DISTRICT = {            // tujuan khusus per district (selain itu pakai CHAT_REKAP / THREAD_REKAP). Contoh: 'BINJAI': { chat: '-5173217944', thread: 0 }
+const ROUTE_DISTRICT = {            // tujuan khusus per district (selain itu pakai CHAT_REKAP / THREAD_REKAP). 
+  'BINJAI': { chat: '-5173217944', thread: 0 }
 };
 const THREAD_REKAP = 1;                // topik (General = 1). Isi 0 bila grup bukan forum / tanpa topik
 const LAPORAN = [ { nama: 'PT3 TA', progs: ['TA'] } ];   // HEM & OLO dinonaktifkan dulu; aktifkan lagi dengan menambah { nama: 'HEM', progs: ['HEM'] }, { nama: 'OLO', progs: ['OLO'] }
@@ -859,7 +860,7 @@ function uji(){
 /** Urutan laporan: (1) komitmen PT3 (LoP & port per tahap), (2) rekap volume yang diupdate dari web. Komitmen gagal tidak menghentikan rekap. */
 function rkKomitmenDulu_(opsi){ try{ kirimKomitmen_(opsi); }catch(e){ Logger.log('Komitmen PT3 GAGAL: ' + e.message); } }
 function kirimHarian(){ rkKomitmenDulu_({}); const r = rekap_({}); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
-function kirimBinjai(){ const r = rekap_({ wil: 'BINJAI' }); Logger.log(r.tanggal + ' BINJAI: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Binjai hari ini, tidak ada yang dikirim')); }
+function kirimBinjai(){ rkKomitmenDulu_({}); const r = rekap_({ wil: 'BINJAI' }); Logger.log(r.tanggal + ' BINJAI: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Binjai hari ini, tidak ada yang dikirim')); }
 function kirimTes(){ rkKomitmenDulu_({ tes: true }); const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
 function rkKemarin_(){ return rkTgl_(new Date(Date.now() - 24 * 3600 * 1000)); }
 function kirimKemarin(){ rkKomitmenDulu_({}); const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
@@ -951,7 +952,7 @@ function kirimKomitmen_(opsi){
   opsi = opsi || {}; const m = kmSusun_();
   if(opsi.kering){ Logger.log(m.teks.replace(/<[^>]+>/g, '')); return m; }
   const uji = rkProp_('TG_TEST_CHAT'); if(opsi.tes && !uji) throw new Error('TG_TEST_CHAT belum diisi di Script properties');
-  const tujuan = (opsi.tes || uji) ? { chat: uji, thread: 0 } : { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 };
+  const rt = KM_WIL && ROUTE_DISTRICT[KM_WIL], tujuan = (opsi.tes || uji) ? { chat: uji, thread: 0 } : (rt ? { chat: rt.chat, thread: rt.thread || 0 } : { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 });
   rkKirim_(tujuan.chat, tujuan.thread, m.teks); Logger.log('Komitmen PT3 terkirim ke ' + tujuan.chat + (tujuan.thread ? '#' + tujuan.thread : '')); return m;
 }
 function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
