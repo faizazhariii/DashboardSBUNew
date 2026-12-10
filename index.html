@@ -3079,6 +3079,11 @@ function parseDMY(str){
     parts.push(String(new Date().getFullYear()));
   }
   if(parts.length !== 3) return null;
+  // Format ISO "2026-11-24" (yyyy-mm-dd)
+  if(/^\d{4}$/.test(parts[0]) && /^\d{1,2}$/.test(parts[1]) && /^\d{1,2}$/.test(parts[2])){
+    const iso = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
+    return isNaN(iso.getTime()) ? null : iso;
+  }
   let [d,m,y] = parts.map(p=>p.trim());
   // Format dengan nama bulan, misal "4-Feb-2026"
   if(isNaN(parseInt(m))){
@@ -4868,7 +4873,7 @@ function hemCategoryOfLabel(label){
   const clean = hemStripStatusPrefix(label).toUpperCase();
   if(clean === 'BISA PT1') return 'bisa';
   if(clean === 'HOLD') return 'hold';
-  if(clean === 'GOLIVE' || clean === 'UJI TERIMA' || clean === 'ON AIR') return 'golive';
+  if(clean === 'GOLIVE' || clean === 'UJI TERIMA' || clean === 'ON AIR' || clean === 'RFS') return 'golive';   // RFS = milestone FO terakhir di sheet MBB baru
   if(clean === 'DROP' || clean === 'PROPOSED DROP' || clean === 'APPROVED DROP') return 'drop';
   return 'ogp';
 }
@@ -7341,16 +7346,30 @@ let mbbMtdYear = new Date().getFullYear();
 
 function mbbNormKey(s){ return _nkMemo(s); }
 /* Alias header: kolom "SOW PRE ORDER" di sheet MBB sekarang bernama "SOW ORDER" (kolom TIPE ORDER sudah dihapus) */
-const MBB_HEADER_ALIAS = { 'SOW PRE ORDER':['SOW ORDER'], 'SOW ORDER':['SOW PRE ORDER'] };
+/* Sheet MBB berganti struktur (Des 2026): nama kolom lama dipetakan ke kolom baru.
+   Alias dicoba berurutan; yang pertama berisi nilai dipakai. */
+const MBB_HEADER_ALIAS = {
+  'SOW PRE ORDER':['SOW ORDER','TEMATIK'], 'SOW ORDER':['SOW PRE ORDER','TEMATIK'],
+  'STATUS':['MILESTONE FO'], 'SUB STATUS':['SUB MILESTONE'],
+  'BRANCH':['DISTRICT'], 'ID':['SITE ID'],
+  'TGL COMMIT OA FIX':['TARGET DATE','RFS DATE','TARGET RFI']
+};
 function mbbGet(row, name){
-  let key = mbbHeaderMap[mbbNormKey(name)];
-  if(key === undefined){
-    const alts = MBB_HEADER_ALIAS[mbbNormKey(name)] || [];
-    for(const a of alts){ if(mbbHeaderMap[mbbNormKey(a)] !== undefined){ key = mbbHeaderMap[mbbNormKey(a)]; break; } }
+  const nk = mbbNormKey(name);
+  const key = mbbHeaderMap[nk];
+  if(key !== undefined){
+    const v0 = row[key];
+    const s0 = (v0 === undefined || v0 === null) ? '' : v0.toString().trim();
+    if(s0 !== '') return s0;
   }
-  if(key === undefined) return '';
-  const v = row[key];
-  return (v === undefined || v === null) ? '' : v.toString().trim();
+  const alts = MBB_HEADER_ALIAS[nk] || [];
+  for(const a of alts){
+    const k = mbbHeaderMap[mbbNormKey(a)];
+    if(k === undefined) continue;
+    const v = row[k], t = (v === undefined || v === null) ? '' : v.toString().trim();
+    if(t !== '') return t;
+  }
+  return '';
 }
 function mbbParseNum(str){
   if(!str) return 0;

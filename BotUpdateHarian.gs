@@ -65,8 +65,8 @@ const SUMBER = [
     f:{ id:'IHLD', nama:'NAMA PROYEK', branch:'DISTRICT', status:'Progress Lapangan', komit:'Komitmen Golive', detail:'Detail Progres' },
     cat:function(g){ const s = strip_(g('Progress Lapangan')).toUpperCase(); if(GL_SET_.indexOf(s) >= 0) return 'golive'; if(DROP_SET_.indexOf(s) >= 0) return 'drop'; return 'ogp'; } },
   { key:'MBB', gid:264409897, req:'SITE ID',
-    f:{ id:'ID', nama:'SITE NAME', branch:'BRANCH', status:'STATUS', komit:'TGL COMMIT OA FIX', detail:'DETIL PROGRESS' },
-    cat:function(g){ const m = String(g('STATUS') || '').match(/^\s*(\d+)/); const n = m ? parseInt(m[1], 10) : -1; if(n === 0) return 'drop'; if(n === 6 || n === 7) return 'golive'; return 'ogp'; } },
+    f:{ id:'SITE ID', nama:'SITE NAME', branch:'DISTRICT', status:'MILESTONE FO', komit:'TARGET DATE', detail:'DETIL PROGRESS' },
+    cat:function(g){ const m = String(g('MILESTONE FO') || '').match(/^\s*(\d+)/); const n = m ? parseInt(m[1], 10) : -1; if(n === 0) return 'drop'; if(n === 6 || n === 7) return 'golive'; return 'ogp'; } },
   { key:'QE', gid:2018392112, req:'NAMA LOP', region:{ col:'REGION', val:'SBU' },
     f:{ id:'ID DIGASSS', nama:'NAMA LOP', branch:'DISTRICT TIF', status:'STATUS PROGRES', komit:null, detail:'DETAIL STATUS' },
     cat:function(g){ const s = strip_(g('STATUS PROGRES')).toUpperCase(); if(s === 'CLOSED') return 'golive'; if(s === 'DROP') return 'drop'; return 'ogp'; } }
