@@ -241,4 +241,66 @@ function pasangTrigger(){
   ScriptApp.newTrigger('kirimRekapHarian').timeBased().atHour(REKAP_JAM).everyDays(1).inTimezone('Asia/Jakarta').create();
   Logger.log('Trigger terpasang: tiap hari sekitar jam ' + REKAP_JAM + ' WIB');
 }
-const ext_ = { izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+
+/* ================= LAPORAN: KOMITMEN GOLIVE PT3 BULAN INI (LoP & port per tahap) ================= */
+const KM_SUMBER = [ { k: 'TA', gid: 1041674095 }, { k: 'FH', gid: 745436831 } ];
+const BLN_INDO_ = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const BLN_KEY_ = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
+function kmBulan_(v){   /* return {m, y|null} atau null */
+  if(v instanceof Date) return isNaN(v) ? null : { m: v.getMonth() + 1, y: v.getFullYear() };
+  const t = String(v == null ? '' : v).trim(); if(!t) return null;
+  const nm = t.match(/([A-Za-z]{3})/); if(nm && BLN_KEY_[nm[1].toLowerCase()]){ const y = t.match(/(\d{4})|\b(\d{2})\b\s*$/); return { m: BLN_KEY_[nm[1].toLowerCase()], y: y ? (y[1] ? +y[1] : 2000 + +y[2]) : null }; }
+  const d = t.match(/^(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/); if(d){ const y = d[3] ? (d[3].length === 2 ? 2000 + +d[3] : +d[3]) : null; return { m: +d[2], y: y }; }
+  return null;
+}
+function kmRibu_(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function kmJudulTahap_(s){ return String(s).toLowerCase().replace(/(^|\s)([a-z])/g, function(a, b, c){ return b + c.toUpperCase(); }); }
+
+/** Hitung LoP & port per tahap untuk komitmen golive bulan berjalan (WIB). */
+function kmHitung_(){
+  const w = new Date(Date.now() + 7 * 3600 * 1000), bln = w.getUTCMonth() + 1, thn = w.getUTCFullYear();
+  const ss = SpreadsheetApp.openById(REKAP_SS), agg = {}, sheets = ss.getSheets();
+  KM_SUMBER.forEach(function(src){
+    const sh = sheets.filter(function(x){ return x.getSheetId() === src.gid; })[0]; if(!sh) throw new Error('Sheet ' + src.k + ' tidak ditemukan');
+    const v = sh.getDataRange().getValues(), h = v[0].map(function(x){ return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); });
+    const ci = { id: h.indexOf('ID-IHLD'), st: h.indexOf('STATUS'), port: h.indexOf('PORT PLAN'), km: h.indexOf('KOMITMEN GOLIVE') };
+    Object.keys(ci).forEach(function(k){ if(ci[k] < 0) throw new Error('Kolom ' + k + ' tidak ada di sheet ' + src.k); });
+    for(let i = 1; i < v.length; i++){
+      const r = v[i]; if(!String(r[ci.id]).trim()) continue;
+      const b = kmBulan_(r[ci.km]); if(!b || b.m !== bln || (b.y && b.y !== thn)) continue;
+      const st = String(r[ci.st]).trim() || '(tanpa status)', a = agg[st] = agg[st] || { ta: [0, 0], fh: [0, 0] };
+      const p = Number(String(r[ci.port]).replace(/[^\d]/g, '')) || 0, t = a[src.k.toLowerCase()]; t[0]++; t[1] += p;
+    }
+  });
+  return { bln: bln, thn: thn, agg: agg };
+}
+function kmSusun_(){
+  const d = kmHitung_(), keys = Object.keys(d.agg).sort(function(a, b){ return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
+  const tot = { lop: 0, port: 0, ta: [0, 0], fh: [0, 0] }; let golive = [0, 0], drop = [0, 0], jalan = [0, 0];
+  const baris = keys.map(function(k){
+    const a = d.agg[k], lop = a.ta[0] + a.fh[0], port = a.ta[1] + a.fh[1];
+    tot.lop += lop; tot.port += port; tot.ta[0] += a.ta[0]; tot.ta[1] += a.ta[1]; tot.fh[0] += a.fh[0]; tot.fh[1] += a.fh[1];
+    const n = parseInt(k, 10);
+    if(n === 0) { drop = [lop, port]; } else if(n >= 7){ golive[0] += lop; golive[1] += port; } else { jalan[0] += lop; jalan[1] += port; }
+    return kmJudulTahap_(k).slice(0, 20).padEnd(21) + String(lop).padStart(4) + kmRibu_(port).padStart(9);
+  });
+  const w = new Date();
+  let t = '<b>KOMITMEN GOLIVE PT3 · ' + BLN_INDO_[d.bln - 1].toUpperCase() + ' ' + d.thn + '</b>\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\nPT3 TA + PT3 FH · port = PORT PLAN\n\n';
+  t += '<pre>' + 'Tahap'.padEnd(21) + '  LoP     Port\n' + baris.join('\n') + '\n' + 'TOTAL'.padEnd(21) + String(tot.lop).padStart(4) + kmRibu_(tot.port).padStart(9) + '</pre>\n\n';
+  t += 'TA: ' + tot.ta[0] + ' LoP · ' + kmRibu_(tot.ta[1]) + ' port\nFH: ' + tot.fh[0] + ' LoP · ' + kmRibu_(tot.fh[1]) + ' port\n\n';
+  t += '<b>Sudah golive:</b> ' + golive[0] + ' LoP · ' + kmRibu_(golive[1]) + ' port\n<b>Tinggal dikejar:</b> ' + jalan[0] + ' LoP · ' + kmRibu_(jalan[1]) + ' port';
+  if(drop[0]) t += '\n<i>Drop masih berkomitmen: ' + drop[0] + ' LoP · ' + kmRibu_(drop[1]) + ' port (komitmen lama, cek ulang)</i>';
+  return { teks: t, tot: tot };
+}
+function kirimKomitmen_(opsi){
+  opsi = opsi || {}; const m = kmSusun_();
+  if(opsi.kering){ Logger.log(m.teks.replace(/<[^>]+>/g, '')); return m; }
+  const uji = rkProp_('TG_TEST_CHAT'); if(opsi.tes && !uji) throw new Error('TG_TEST_CHAT belum diisi di Script properties');
+  const tujuan = (opsi.tes || uji) ? { chat: uji, thread: 0 } : { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 };
+  rkKirim_(tujuan.chat, tujuan.thread, m.teks); Logger.log('Komitmen PT3 terkirim ke ' + tujuan.chat + (tujuan.thread ? '#' + tujuan.thread : '')); return m;
+}
+function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
+function kirimKomitmenPt3(){ kirimKomitmen_({}); }
+function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
+
+const ext_ = { komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
