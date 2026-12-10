@@ -339,9 +339,8 @@ function kmSusun_(){
   const w = new Date();
   let t = '<b>KOMITMEN GOLIVE PT3 TA' + (KM_WIL ? ' · ' + KM_WIL : '') + ' · ' + BLN_INDO_[d.bln - 1].toUpperCase() + ' ' + d.thn + '</b>\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\nPT3 TA' + (KM_WIL ? ' · district ' + KM_WIL : '') + ' · port = PORT PLAN\n\n';
   t += '<pre>' + 'Tahap'.padEnd(21) + '  LoP     Port\n' + baris.join('\n') + '\n' + 'TOTAL'.padEnd(21) + String(tot.lop).padStart(4) + kmRibu_(tot.port).padStart(9) + '</pre>\n\n';
-  t += '<b>Sudah golive:</b> ' + golive[0] + ' LoP · ' + kmRibu_(golive[1]) + ' port\n<b>Tinggal dikejar:</b> ' + jalan[0] + ' LoP · ' + kmRibu_(jalan[1]) + ' port';
   if(drop[0]) t += '\n<i>Drop masih berkomitmen: ' + drop[0] + ' LoP · ' + kmRibu_(drop[1]) + ' port (komitmen lama, cek ulang)</i>';
-  return { teks: t, tot: tot };
+  return { teks: t.replace(/\s+$/, ''), tot: tot };
 }
 function kirimKomitmen_(opsi){
   opsi = opsi || {}; const m = kmSusun_();
