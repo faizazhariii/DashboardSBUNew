@@ -619,8 +619,7 @@ const REKAP_MAKS_LOP = 40;      // batas LoP per program di satu rekap
 const REKAP_SENYAP_KOSONG = true;
 const REKAP_PROGRAM = { TA: 'PT3 TA', FH: 'PT3 FH', HEM: 'HEM', OLO: 'OLO', MAI: 'PT3 MAI' };
 const CHAT_REKAP = '-1003848148318';   // grup tujuan rekap
-const ROUTE_DISTRICT = {            // tujuan khusus per district (selain itu pakai CHAT_REKAP / THREAD_REKAP)
-  'BINJAI': { chat: '-5173217944', thread: 0 }
+const ROUTE_DISTRICT = {            // tujuan khusus per district (selain itu pakai CHAT_REKAP / THREAD_REKAP). Contoh: 'BINJAI': { chat: '-5173217944', thread: 0 }
 };
 const THREAD_REKAP = 1;                // topik (General = 1). Isi 0 bila grup bukan forum / tanpa topik
 const LAPORAN = [ { nama: 'PT3', progs: ['TA', 'FH', 'MAI'] }, { nama: 'HEM', progs: ['HEM'] }, { nama: 'OLO', progs: ['OLO'] } ];   // satu laporan per kelompok, lalu dipecah per district
