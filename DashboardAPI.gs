@@ -735,13 +735,13 @@ function rkDistrikDariNama_(nama){
 /** Satu blok teks untuk satu LoP. */
 function rkBlokLop_(o, no, akum, plan){
   const v = rkVsPlan_(akum, plan);
-  let t = '\n<b>' + no + '. ' + rkEsc_(rkPotong_(o.nama, 70)) + '</b>\n<code>' + rkEsc_(o.id) + '</code>';
+  let t = '\n\n<b>' + no + '. ' + rkEsc_(rkPotong_(o.nama, 70)) + '</b>\n<code>' + rkEsc_(o.id) + '</code>';
   const akt = Object.keys(o.oleh).join(', '); if(akt) t += '\nAktivitas: ' + rkEsc_(rkPotong_(akt, 90));
   if(o.status || o.sub) t += '\nStatus: ' + rkEsc_([o.status, o.sub].filter(String).join(' / '));
   if(o.komit) t += '\nKomitmen GL: ' + rkEsc_(o.komit);
   const mh = rkMatHariIni_(o.mat); if(mh) t += '\nHari ini: ' + mh;
   if(v.baris.length){
-    t += '\nPlan vs terpasang' + (v.persen !== null ? ' (≈ ' + v.persen + '%)' : '') + ':';
+    t += '\n\nPlan vs terpasang' + (v.persen !== null ? ' (≈ ' + v.persen + '%)' : '') + ':';
     v.baris.slice(0, 10).forEach(function(x){ t += '\n• ' + x; });
     if(v.baris.length > 10) t += '\n• … +' + (v.baris.length - 10) + ' item lain';
   } else t += '\nPlan belum ada di PLAN_IHLD';
