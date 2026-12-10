@@ -131,12 +131,29 @@ function rkDistrikDariNama_(nama){
 }
 
 /** Satu blok teks untuk satu LoP. */
+/** Komitmen golive per LoP dari sheet (kolom KOMITMEN GOLIVE) -> {id: nilai}; dipakai untuk menandai LoP Instalasi yang tidak masuk komitmen bulan ini. */
+function rkKomitSheet_(prog){
+  const c = SUMBER_DISTRICT[prog], out = {}; if(!c) return out;
+  try{
+    const sh = SpreadsheetApp.openById(c.ss).getSheets().filter(function(x){ return x.getSheetId() === c.gid; })[0]; if(!sh) return out;
+    const v = sh.getDataRange().getValues(); let h = -1, ci = -1, ck = -1;
+    for(let i = 0; i < Math.min(6, v.length) && h < 0; i++){
+      const r = v[i].map(function(x){ return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); });
+      ci = r.indexOf(c.id); ck = r.indexOf('KOMITMEN GOLIVE'); if(ci >= 0 && ck >= 0) h = i;
+    }
+    if(h < 0) return out;
+    for(let i = h + 1; i < v.length; i++){ const id = String(v[i][ci]).trim(); if(id) out[id] = v[i][ck]; }
+  }catch(e){}
+  return out;
+}
+function rkKomitTxt_(v){ if(v instanceof Date) return isNaN(v) ? '' : Utilities.formatDate(v, 'Asia/Jakarta', 'd MMM yyyy'); return String(v == null ? '' : v).trim(); }
 function rkBlokLop_(o, no, akum, plan){
   const v = rkVsPlan_(akum, plan);
   let t = '\n\n<b>' + no + '. ' + rkEsc_(rkPotong_(o.nama, 70)) + '</b>\n<code>' + rkEsc_(o.id) + '</code>';
   const akt = Object.keys(o.oleh).join(', '); if(akt) t += '\nAktivitas: ' + rkEsc_(rkPotong_(akt, 90));
   if(o.status || o.sub) t += '\nStatus: ' + rkEsc_([o.status, o.sub].filter(String).join(' / '));
   if(o.komit) t += '\nKomitmen GL: ' + rkEsc_(o.komit);
+  if(o.diluarKomit) t += '\n⚠️ <b>Tidak masuk komitmen ' + o.diluarKomit + '</b>';
   const mh = rkMatHariIni_(o.mat); if(mh) t += '\nHari ini: ' + mh;
   if(v.baris.length){
     t += '\n\nPlan vs terpasang' + (v.persen !== null ? ' (≈ ' + v.persen + '%)' : '') + ':';
@@ -149,11 +166,18 @@ function rkBlokLop_(o, no, akum, plan){
 
 /** Susun pesan: per LAPORAN (PT3 = TA+FH+MAI, HEM, OLO) lalu per DISTRICT; satu pesan tiap kombinasi (dipecah hanya bila > 3800 karakter). */
 function rkSusun_(tanggal, waktuTampil){
-  const log = rkBacaLog_(tanggal), plan = rkPlan_(), peta = {}, pesan = [];
+  const log = rkBacaLog_(tanggal), plan = rkPlan_(), peta = {}, kom = {}, pesan = [];
   const semua = Object.keys(log.hariIni).map(function(k){ return log.hariIni[k]; }).filter(function(o){ return REKAP_PROGRAM[o.prog]; });
   semua.forEach(function(o){
     if(!peta[o.prog]) peta[o.prog] = rkPeta_(o.prog);
     o.district = peta[o.prog][o.id] || rkDistrikDariNama_(o.nama) || 'LAINNYA';
+    if(/instalasi/i.test(o.status)){
+      if(!kom[o.prog]) kom[o.prog] = rkKomitSheet_(o.prog);
+      const kv = kom[o.prog][o.id], b = kmBulan_(kv), wb = new Date(Date.now() + 7 * 3600 * 1000);
+      if(!b || b.m !== wb.getUTCMonth() + 1 || (b.y && b.y !== wb.getUTCFullYear())){
+        const kt = rkKomitTxt_(kv); o.diluarKomit = BLN_INDO_[wb.getUTCMonth()] + ' ini (' + (kt ? 'komitmen: ' + rkEsc_(kt) : 'komitmen kosong') + ')';
+      }
+    }
   });
   LAPORAN.forEach(function(lap){
     const milik = semua.filter(function(o){ return lap.progs.indexOf(o.prog) >= 0; }), perD = {};
