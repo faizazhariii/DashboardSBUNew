@@ -688,8 +688,9 @@ function rkBacaLog_(tanggal){
   return hasil;
 }
 
+const REKAP_MATERIAL = /^(AC-OF|KABEL|PU-|TIANG|ODP)/i;   // hanya material yang ditampilkan di broadcast: kabel, tiang, ODP (kosongkan dengan /./ untuk semua)
 function rkMatHariIni_(mat){
-  return Object.keys(mat).filter(function(k){ return Number(mat[k]); }).map(function(k){
+  return Object.keys(mat).filter(function(k){ return Number(mat[k]) && REKAP_MATERIAL.test(k); }).map(function(k){
     const s = rkSatuan_(k); return rkEsc_(k) + ' ' + (mat[k] > 0 ? '+' : '') + rkNum_(mat[k]) + (s ? ' ' + s : '');
   }).join(', ');
 }
@@ -697,13 +698,13 @@ function rkMatHariIni_(mat){
 function rkVsPlan_(akum, plan){
   akum = akum || {}; plan = plan || {};
   const bar = function(p){ const n = Math.max(0, Math.min(5, Math.round(p / 20))); return '▰▰▰▰▰'.slice(0, n) + '▱▱▱▱▱'.slice(0, 5 - n); };
-  const ks = Object.keys(plan).sort(function(a, b){ return plan[b] - plan[a]; }), pct = [], baris = [];
+  const ks = Object.keys(plan).filter(function(k){ return REKAP_MATERIAL.test(k); }).sort(function(a, b){ return plan[b] - plan[a]; }), pct = [], baris = [];
   ks.forEach(function(k){
     const t = Number(akum[k] || 0), p = Number(plan[k]), pc = Math.round(t / p * 100), s = rkSatuan_(k);
     pct.push(Math.min(100, t / p * 100));
     baris.push(rkEsc_(k) + ': ' + rkNum_(t) + '/' + rkNum_(p) + (s ? ' ' + s : '') + ' ' + bar(Math.min(100, pc)) + ' ' + pc + '%');
   });
-  Object.keys(akum).filter(function(k){ return !(k in plan) && Number(akum[k]); }).forEach(function(k){
+  Object.keys(akum).filter(function(k){ return !(k in plan) && Number(akum[k]) && REKAP_MATERIAL.test(k); }).forEach(function(k){
     const s = rkSatuan_(k); baris.push(rkEsc_(k) + ': ' + rkNum_(akum[k]) + (s ? ' ' + s : '') + ' (di luar plan)');
   });
   const rata = pct.length ? Math.round(pct.reduce(function(a, b){ return a + b; }, 0) / pct.length) : null;
