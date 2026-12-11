@@ -71,8 +71,9 @@ function rkBacaLog_(tanggal){
     let m = {}; try{ m = JSON.parse(r[13] || '{}'); }catch(e){}
     const kunci = prog + '|' + id, a = hasil.akum[kunci] = hasil.akum[kunci] || {};
     Object.keys(m).forEach(function(k){ a[k] = (a[k] || 0) + Number(m[k] || 0); });
-    if(rkTgl_(w) !== tanggal) return;
-    const o = hasil.hariIni[kunci] = hasil.hariIni[kunci] || { prog: prog, id: id, nama: String(r[3]), oleh: {}, status: '', sub: '', komit: '', detail: '', mat: {}, n: 0 };
+    if(tanggal !== 'SEMUA' && rkTgl_(w) !== tanggal) return;   /* 'SEMUA' = semua update sepanjang waktu */
+    const o = hasil.hariIni[kunci] = hasil.hariIni[kunci] || { prog: prog, id: id, nama: String(r[3]), oleh: {}, status: '', sub: '', komit: '', detail: '', mat: {}, n: 0, terakhir: null };
+    if(tanggal === 'SEMUA' && (!o.terakhir || w > o.terakhir)) o.terakhir = w;
     o.n++; if(r[3]) o.nama = String(r[3]);
     if(r[4]) o.oleh[String(r[4])] = 1;
     if(r[5]) o.status = String(r[5]); if(r[6]) o.sub = String(r[6]); if(r[7]) o.komit = String(r[7]);
@@ -156,7 +157,7 @@ function rkBlokLop_(o, no, akum, plan){
   if(o.status || o.sub) t += '\nStatus: ' + rkEsc_([o.status, o.sub].filter(String).join(' / '));
   if(o.komit) t += '\nKomitmen GL: ' + rkEsc_(o.komit);
   if(o.diluarKomit) t += '\n⚠️ <b>Tidak masuk komitmen ' + o.diluarKomit + '</b>';
-  const mh = rkMatHariIni_(o.mat); if(mh) t += '\nHari ini: ' + mh;
+  const mh = rkMatHariIni_(o.mat); if(o.terakhir) t += '\nUpdate terakhir: ' + rkEsc_(rkTglIndo_(o.terakhir)); else if(mh) t += '\nHari ini: ' + mh;
   if(v.baris.length){
     t += '\n\nPlan vs terpasang' + (v.persen !== null ? ' (≈ ' + v.persen + '%)' : '') + ':';
     v.baris.slice(0, 10).forEach(function(x){ t += '\n• ' + x; });
@@ -188,7 +189,7 @@ function rkSusun_(tanggal, waktuTampil){
     const urut = URUT_DISTRICT.filter(function(d){ return perD[d]; }).concat(Object.keys(perD).filter(function(d){ return URUT_DISTRICT.indexOf(d) < 0; }).sort());
     urut.forEach(function(d){
       const daftar = perD[d], judul = rkEsc_(lap.nama) + ' · ' + rkEsc_(d);
-      const kepala = '<b>REKAP UPDATE PROGRESS · ' + judul + '</b>\n' + rkEsc_(waktuTampil) + '\n' + daftar.length + ' LoP diupdate';
+      const kepala = '<b>REKAP UPDATE PROGRESS · ' + judul + '</b>\n' + rkEsc_(waktuTampil) + '\n' + daftar.length + (tanggal === 'SEMUA' ? ' LoP · akumulasi semua update' : ' LoP diupdate');
       const blok = []; let no = 0;
       lap.progs.forEach(function(prog){
         const sub = daftar.filter(function(o){ return o.prog === prog; }).sort(function(a, b){ return b.n - a.n || String(a.nama).localeCompare(String(b.nama)); });
@@ -256,15 +257,17 @@ function uji(){
 /** Urutan laporan: (1) komitmen PT3 (LoP & port per tahap), (2) rekap volume yang diupdate dari web. Komitmen gagal tidak menghentikan rekap. */
 function rkKomitmenDulu_(opsi){ try{ kirimKomitmen_(opsi); }catch(e){ Logger.log('Komitmen PT3 GAGAL: ' + e.message); } }
 const WIL_HARIAN = ['MEDAN', 'BINJAI'];   // district yang dikirim tiap kirimHarian / kirimMedanBinjai; per district: komitmen dulu, lalu rekap volume
-function rkHarian_(opsiRekap){
+function rkHarian_(opsiRekap, tanpaKomitmen){
   WIL_HARIAN.forEach(function(w){
     const o = {}; Object.keys(opsiRekap).forEach(function(k){ o[k] = opsiRekap[k]; }); o.wil = w;
-    rkKomitmenDulu_({ wil: w, tes: !!opsiRekap.tes });
+    if(!tanpaKomitmen) rkKomitmenDulu_({ wil: w, tes: !!opsiRekap.tes });
     const r = rekap_(o);
     Logger.log(r.tanggal + ' ' + w + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update ' + w + ', rekap volume tidak dikirim'));
   });
 }
 function kirimMedanBinjai(){ rkHarian_({}); }
+/** Rekap AKUMULASI semua update (bukan hanya hari ini) untuk Medan & Binjai; tanpa mengulang laporan komitmen. */
+function kirimSemua(){ rkHarian_({ tanggal: 'SEMUA' }, true); }
 function kirimHarian(){ rkHarian_({}); }
 function kirimBinjai(){ rkKomitmenDulu_({ wil: 'BINJAI' }); const r = rekap_({ wil: 'BINJAI' }); Logger.log(r.tanggal + ' BINJAI: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Binjai hari ini, tidak ada yang dikirim')); }
 function kirimMedan(){ rkKomitmenDulu_({ wil: 'MEDAN' }); const r = rekap_({ wil: 'MEDAN' }); Logger.log(r.tanggal + ' MEDAN: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Medan hari ini, tidak ada yang dikirim')); }
@@ -366,4 +369,4 @@ function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
-const ext_ = { cek: cekTelegram, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { cek: cekTelegram, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
