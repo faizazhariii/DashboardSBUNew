@@ -14,7 +14,7 @@ const REKAP_MAKS_LOP = 40;      // batas LoP per program di satu rekap
 const REKAP_SENYAP_KOSONG = true;
 const REKAP_PROGRAM = { TA: 'PT3 TA', FH: 'PT3 FH', HEM: 'HEM', OLO: 'OLO', MAI: 'PT3 MAI' };
 const CHAT_REKAP = '-1003848148318';   // grup tujuan rekap
-const REKAP_WIL = 'MEDAN';            // district yang dikirim saat rekap harian (kosongkan '' untuk semua district)
+const REKAP_WIL = '';            // district yang dikirim saat rekap harian (kosongkan '' untuk semua district)
 const ROUTE_DISTRICT = {            // tujuan khusus per district (selain itu pakai CHAT_REKAP / THREAD_REKAP). 
   // 'BINJAI': { chat: '-5173217944', thread: 0 }   (dinonaktifkan)
 };
@@ -255,13 +255,23 @@ function uji(){
 }
 /** Urutan laporan: (1) komitmen PT3 (LoP & port per tahap), (2) rekap volume yang diupdate dari web. Komitmen gagal tidak menghentikan rekap. */
 function rkKomitmenDulu_(opsi){ try{ kirimKomitmen_(opsi); }catch(e){ Logger.log('Komitmen PT3 GAGAL: ' + e.message); } }
-function kirimHarian(){ rkKomitmenDulu_({}); const r = rekap_({}); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
+const WIL_HARIAN = ['MEDAN', 'BINJAI'];   // district yang dikirim tiap kirimHarian / kirimMedanBinjai; per district: komitmen dulu, lalu rekap volume
+function rkHarian_(opsiRekap){
+  WIL_HARIAN.forEach(function(w){
+    const o = {}; Object.keys(opsiRekap).forEach(function(k){ o[k] = opsiRekap[k]; }); o.wil = w;
+    rkKomitmenDulu_({ wil: w, tes: !!opsiRekap.tes });
+    const r = rekap_(o);
+    Logger.log(r.tanggal + ' ' + w + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update ' + w + ', rekap volume tidak dikirim'));
+  });
+}
+function kirimMedanBinjai(){ rkHarian_({}); }
+function kirimHarian(){ rkHarian_({}); }
 function kirimBinjai(){ rkKomitmenDulu_({ wil: 'BINJAI' }); const r = rekap_({ wil: 'BINJAI' }); Logger.log(r.tanggal + ' BINJAI: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Binjai hari ini, tidak ada yang dikirim')); }
 function kirimMedan(){ rkKomitmenDulu_({ wil: 'MEDAN' }); const r = rekap_({ wil: 'MEDAN' }); Logger.log(r.tanggal + ' MEDAN: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Medan hari ini, tidak ada yang dikirim')); }
-function kirimTes(){ rkKomitmenDulu_({ tes: true }); const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
+function kirimTes(){ rkHarian_({ tes: true }); }
 function rkKemarin_(){ return rkTgl_(new Date(Date.now() - 24 * 3600 * 1000)); }
-function kirimKemarin(){ rkKomitmenDulu_({}); const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
-function kirimTesKemarin(){ rkKomitmenDulu_({ tes: true }); const r = rekap_({ tes: true, tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
+function kirimKemarin(){ rkHarian_({ tanggal: rkKemarin_() }); }
+function kirimTesKemarin(){ rkHarian_({ tes: true, tanggal: rkKemarin_() }); }
 /** Diagnosa: cek token, tiap grup tujuan (ada/tidaknya bot di dalamnya), TG_TEST_CHAT, lalu kirim pesan tes ke grup rekap. Baca hasilnya di Execution log. */
 function cekTelegram(){
   const token = rkProp_('TG_TOKEN'); if(!token){ Logger.log('X TG_TOKEN belum diisi di Script properties'); return; }
@@ -356,4 +366,4 @@ function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
-const ext_ = { cek: cekTelegram, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { cek: cekTelegram, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
