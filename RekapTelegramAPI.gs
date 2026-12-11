@@ -164,7 +164,6 @@ function rkBlokLop_(o, no, akum, plan){
     v.baris.slice(0, 10).forEach(function(x){ t += '\n• ' + x; });
     if(v.baris.length > 10) t += '\n• … +' + (v.baris.length - 10) + ' item lain';
   } else t += '\nPlan belum ada di PLAN_IHLD';
-  if(!mh && o.detail) t += '\nCatatan: ' + rkEsc_(rkPotong_(o.detail, 160));
   return t;
 }
 
