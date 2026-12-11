@@ -14,8 +14,9 @@ const REKAP_MAKS_LOP = 40;      // batas LoP per program di satu rekap
 const REKAP_SENYAP_KOSONG = true;
 const REKAP_PROGRAM = { TA: 'PT3 TA', FH: 'PT3 FH', HEM: 'HEM', OLO: 'OLO', MAI: 'PT3 MAI' };
 const CHAT_REKAP = '-1003848148318';   // grup tujuan rekap
+const REKAP_WIL = 'MEDAN';            // district yang dikirim saat rekap harian (kosongkan '' untuk semua district)
 const ROUTE_DISTRICT = {            // tujuan khusus per district (selain itu pakai CHAT_REKAP / THREAD_REKAP). 
-  'BINJAI': { chat: '-5173217944', thread: 0 }
+  // 'BINJAI': { chat: '-5173217944', thread: 0 }   (dinonaktifkan)
 };
 const THREAD_REKAP = 1;                // topik (General = 1). Isi 0 bila grup bukan forum / tanpa topik
 const LAPORAN = [ { nama: 'PT3 TA', progs: ['TA'] } ];   // HEM & OLO dinonaktifkan dulu; aktifkan lagi dengan menambah { nama: 'HEM', progs: ['HEM'] }, { nama: 'OLO', progs: ['OLO'] }
@@ -222,7 +223,7 @@ function rekap_(opsi){
   opsi = opsi || {};
   const sekarang = new Date(), tanggal = opsi.tanggal || rkTgl_(sekarang);
   let pesan = rkSusun_(tanggal, rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB');
-  if(opsi.wil) pesan = pesan.filter(function(p){ return p.wil === opsi.wil; });   /* hanya satu district */
+  const wilPakai = opsi.wil || REKAP_WIL; if(wilPakai) pesan = pesan.filter(function(p){ return p.wil === wilPakai; });   /* hanya satu district */
   const uji = rkProp_('TG_TEST_CHAT'), hasil = [];
   pesan.forEach(function(p){
     let tujuan = ROUTE_DISTRICT[p.wil] || { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 }, status = 'kering';
@@ -255,7 +256,8 @@ function uji(){
 /** Urutan laporan: (1) komitmen PT3 (LoP & port per tahap), (2) rekap volume yang diupdate dari web. Komitmen gagal tidak menghentikan rekap. */
 function rkKomitmenDulu_(opsi){ try{ kirimKomitmen_(opsi); }catch(e){ Logger.log('Komitmen PT3 GAGAL: ' + e.message); } }
 function kirimHarian(){ rkKomitmenDulu_({}); const r = rekap_({}); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
-function kirimBinjai(){ rkKomitmenDulu_({}); const r = rekap_({ wil: 'BINJAI' }); Logger.log(r.tanggal + ' BINJAI: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Binjai hari ini, tidak ada yang dikirim')); }
+function kirimBinjai(){ rkKomitmenDulu_({ wil: 'BINJAI' }); const r = rekap_({ wil: 'BINJAI' }); Logger.log(r.tanggal + ' BINJAI: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Binjai hari ini, tidak ada yang dikirim')); }
+function kirimMedan(){ rkKomitmenDulu_({ wil: 'MEDAN' }); const r = rekap_({ wil: 'MEDAN' }); Logger.log(r.tanggal + ' MEDAN: ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update Medan hari ini, tidak ada yang dikirim')); }
 function kirimTes(){ rkKomitmenDulu_({ tes: true }); const r = rekap_({ tes: true }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update hari ini, tidak ada yang dikirim')); }
 function rkKemarin_(){ return rkTgl_(new Date(Date.now() - 24 * 3600 * 1000)); }
 function kirimKemarin(){ rkKomitmenDulu_({}); const r = rekap_({ tanggal: rkKemarin_() }); Logger.log(r.tanggal + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ': ' + p.status; })) : 'tidak ada update')); }
@@ -293,7 +295,7 @@ function pasangTrigger(){
 
 /* ================= LAPORAN: KOMITMEN GOLIVE PT3 BULAN INI (LoP & port per tahap) ================= */
 const KM_SUMBER = [ { k: 'TA', gid: 1041674095 } ];   // FH dinonaktifkan dulu; aktifkan lagi dengan menambah { k: 'FH', gid: 745436831 }
-const KM_WIL = 'BINJAI';   // filter district laporan komitmen; kosongkan ('') untuk semua district
+const KM_WIL = 'MEDAN';   // filter district laporan komitmen; kosongkan ('') untuk semua district
 const BLN_INDO_ = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const BLN_KEY_ = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
 function kmBulan_(v){   /* return {m, y|null} atau null */
@@ -307,17 +309,17 @@ function kmRibu_(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/
 function kmJudulTahap_(s){ return String(s).toLowerCase().replace(/(^|\s)([a-z])/g, function(a, b, c){ return b + c.toUpperCase(); }); }
 
 /** Hitung LoP & port per tahap untuk komitmen golive bulan berjalan (WIB). */
-function kmHitung_(){
+function kmHitung_(wil){
   const w = new Date(Date.now() + 7 * 3600 * 1000), bln = w.getUTCMonth() + 1, thn = w.getUTCFullYear();
   const ss = SpreadsheetApp.openById(REKAP_SS), agg = {}, tanpa = {}, sheets = ss.getSheets();
   KM_SUMBER.forEach(function(src){
     const sh = sheets.filter(function(x){ return x.getSheetId() === src.gid; })[0]; if(!sh) throw new Error('Sheet ' + src.k + ' tidak ditemukan');
     const v = sh.getDataRange().getValues(), h = v[0].map(function(x){ return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); });
-    const ci = { id: h.indexOf('ID-IHLD'), st: h.indexOf('STATUS'), port: h.indexOf('PORT PLAN'), km: h.indexOf('KOMITMEN GOLIVE') }; const cw = KM_WIL ? h.indexOf('BRANCH FMC') : -1; if(KM_WIL && cw < 0) throw new Error('Kolom BRANCH FMC tidak ada di sheet ' + src.k);
+    const ci = { id: h.indexOf('ID-IHLD'), st: h.indexOf('STATUS'), port: h.indexOf('PORT PLAN'), km: h.indexOf('KOMITMEN GOLIVE') }; const cw = wil ? h.indexOf('BRANCH FMC') : -1; if(wil && cw < 0) throw new Error('Kolom BRANCH FMC tidak ada di sheet ' + src.k);
     Object.keys(ci).forEach(function(k){ if(ci[k] < 0) throw new Error('Kolom ' + k + ' tidak ada di sheet ' + src.k); });
     for(let i = 1; i < v.length; i++){
       const r = v[i]; if(!String(r[ci.id]).trim()) continue;
-      if(KM_WIL && rkNormDistrict_(r[cw]) !== KM_WIL) continue;
+      if(wil && rkNormDistrict_(r[cw]) !== wil) continue;
       const b = kmBulan_(r[ci.km]);
       if(!b){ const sn = parseInt(String(r[ci.st]), 10); if(sn >= 1 && sn <= 6){ const sk = String(r[ci.st]).trim(), q = tanpa[sk] = tanpa[sk] || [0, 0]; q[0]++; q[1] += Number(String(r[ci.port]).replace(/[^\d]/g, '')) || 0; } continue; }
       if( b.m !== bln || (b.y && b.y !== thn)) continue;
@@ -327,8 +329,8 @@ function kmHitung_(){
   });
   return { bln: bln, thn: thn, agg: agg, tanpa: tanpa };
 }
-function kmSusun_(){
-  const d = kmHitung_(), keys = Object.keys(d.agg).sort(function(a, b){ return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
+function kmSusun_(wil){
+  const d = kmHitung_(wil), keys = Object.keys(d.agg).sort(function(a, b){ return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
   const tot = { lop: 0, port: 0, ta: [0, 0], fh: [0, 0] }; let golive = [0, 0], drop = [0, 0], jalan = [0, 0];
   const baris = keys.map(function(k){
     const a = d.agg[k], lop = a.ta[0] + a.fh[0], port = a.ta[1] + a.fh[1];
@@ -338,20 +340,20 @@ function kmSusun_(){
     return kmJudulTahap_(k).slice(0, 20).padEnd(21) + String(lop).padStart(4) + kmRibu_(port).padStart(9);
   });
   const w = new Date();
-  let t = '<b>KOMITMEN GOLIVE PT3 TA' + (KM_WIL ? ' · ' + KM_WIL : '') + ' · ' + BLN_INDO_[d.bln - 1].toUpperCase() + ' ' + d.thn + '</b>\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\nPT3 TA' + (KM_WIL ? ' · district ' + KM_WIL : '') + ' · port = PORT PLAN\n\n';
+  let t = '<b>KOMITMEN GOLIVE PT3 TA' + (wil ? ' · ' + wil : '') + ' · ' + BLN_INDO_[d.bln - 1].toUpperCase() + ' ' + d.thn + '</b>\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\nPT3 TA' + (wil ? ' · district ' + wil : '') + ' · port = PORT PLAN\n\n';
   t += '<pre>' + 'Tahap'.padEnd(21) + '  LoP     Port\n' + baris.join('\n') + '\n' + 'TOTAL'.padEnd(21) + String(tot.lop).padStart(4) + kmRibu_(tot.port).padStart(9) + '</pre>\n\n';
   if(drop[0]) t += '\n<i>Drop masih berkomitmen: ' + drop[0] + ' LoP · ' + kmRibu_(drop[1]) + ' port (komitmen lama, cek ulang)</i>';
   return { teks: t.replace(/\s+$/, ''), tot: tot };
 }
 function kirimKomitmen_(opsi){
-  opsi = opsi || {}; const m = kmSusun_();
+  opsi = opsi || {}; const wil = opsi.wil !== undefined ? opsi.wil : KM_WIL, m = kmSusun_(wil);
   if(opsi.kering){ Logger.log(m.teks.replace(/<[^>]+>/g, '')); return m; }
   const uji = rkProp_('TG_TEST_CHAT'); if(opsi.tes && !uji) throw new Error('TG_TEST_CHAT belum diisi di Script properties');
-  const rt = KM_WIL && ROUTE_DISTRICT[KM_WIL], tujuan = (opsi.tes || uji) ? { chat: uji, thread: 0 } : (rt ? { chat: rt.chat, thread: rt.thread || 0 } : { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 });
+  const rt = wil && ROUTE_DISTRICT[wil], tujuan = (opsi.tes || uji) ? { chat: uji, thread: 0 } : (rt ? { chat: rt.chat, thread: rt.thread || 0 } : { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 });
   rkKirim_(tujuan.chat, tujuan.thread, m.teks); Logger.log('Komitmen PT3 terkirim ke ' + tujuan.chat + (tujuan.thread ? '#' + tujuan.thread : '')); return m;
 }
 function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
-const ext_ = { cek: cekTelegram, kirimBinjai: kirimBinjai, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { cek: cekTelegram, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
