@@ -83,7 +83,7 @@ function rkBacaLog_(tanggal){
   return hasil;
 }
 
-const REKAP_MATERIAL = /^(AC-OF|KABEL|PU-|TIANG|ODP)/i;   // hanya material yang ditampilkan di broadcast: kabel, tiang, ODP (kosongkan dengan /./ untuk semua)
+const REKAP_MATERIAL = /^(AC-OF|KABEL|PU-S|TIANG|ODP)/i;   // hanya material yang ditampilkan di broadcast: kabel, tiang, ODP (kosongkan dengan /./ untuk semua)
 function rkMatHariIni_(mat){
   return Object.keys(mat).filter(function(k){ return Number(mat[k]) && REKAP_MATERIAL.test(k); }).map(function(k){
     const s = rkSatuan_(k); return rkEsc_(k) + ' ' + (mat[k] > 0 ? '+' : '') + rkNum_(mat[k]) + (s ? ' ' + s : '');
