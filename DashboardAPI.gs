@@ -739,6 +739,40 @@ function rkDistrikDariNama_(nama){
   return '';
 }
 
+/** Update yang hanya ditulis tim di sheet (kolom DETAIL STATUS, mis. "10/12 on progres penarikan kabel") dan tidak ada di LOG_PROGRESS.
+ *  Ambil LoP berstatus Instalasi yang entri tanggal terakhirnya jatuh di tanggal rekap (atau maksimal `hari` hari sebelumnya). */
+const REKAP_SHEET_STATUS = /instalasi/i;
+function rkDariSheet_(tanggal, hari, sudah){
+  const out = [], T = new Date(tanggal + 'T12:00:00+07:00'), ty = T.getUTCFullYear(), tm = T.getUTCMonth(), td = T.getUTCDate();
+  const tUtc = Date.UTC(ty, tm, td), sehari = 86400000, ok = {};
+  LAPORAN.forEach(function(l){ l.progs.forEach(function(p){ ok[p] = 1; }); });
+  Object.keys(ok).forEach(function(prog){
+    const c = SUMBER_DISTRICT[prog]; if(!c) return;
+    try{
+      const sh = SpreadsheetApp.openById(c.ss).getSheets().filter(function(x){ return x.getSheetId() === c.gid; })[0]; if(!sh) return;
+      const v = sh.getDataRange().getValues(); let h = -1, ci = -1, cd = -1, cs = -1, cn = -1;
+      for(let i = 0; i < Math.min(6, v.length) && h < 0; i++){
+        const r = v[i].map(function(x){ return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); });
+        ci = r.indexOf(c.id); cd = r.indexOf('DETAIL STATUS'); cs = r.indexOf('STATUS'); cn = r.indexOf('NAMA LOP'); if(ci >= 0 && cd >= 0) h = i;
+      }
+      if(h < 0) return;
+      for(let i = h + 1; i < v.length; i++){
+        const id = String(v[i][ci]).trim(); if(!id || sudah[prog + '|' + id]) continue;
+        if(cs >= 0 && !REKAP_SHEET_STATUS.test(String(v[i][cs]))) continue;
+        let best = null;
+        String(v[i][cd] || '').split(/\r?\n/).forEach(function(ln){
+          const m = ln.trim().match(/^\(?(\d{1,2})\s*[\/\-]\s*(\d{1,2})\)?\s*(.*)$/); if(!m) return;
+          const d = +m[1], mo = +m[2]; if(d < 1 || d > 31 || mo < 1 || mo > 12) return;
+          const dt = Date.UTC(ty, mo - 1, d); if(dt > tUtc) return;
+          if(!best || dt > best.dt) best = { dt: dt, d: d, mo: mo, teks: m[3] };
+        });
+        if(!best || (tUtc - best.dt) / sehari > hari) continue;
+        out.push({ prog: prog, id: id, nama: cn >= 0 ? String(v[i][cn]) : id, oleh: best.teks ? (function(){ const o = {}; o[best.teks] = 1; return o; })() : {}, status: '', sub: '', komit: '', detail: '', mat: {}, n: 0, terakhir: null, tglSheet: (best.d < 10 ? '0' : '') + best.d + '/' + (best.mo < 10 ? '0' : '') + best.mo });
+      }
+    }catch(e){}
+  });
+  return out;
+}
 /** Satu blok teks untuk satu LoP. */
 /** Komitmen golive per LoP dari sheet (kolom KOMITMEN GOLIVE) -> {id: nilai}; dipakai untuk menandai LoP Instalasi yang tidak masuk komitmen bulan ini. */
 function rkKomitSheet_(prog){
@@ -763,7 +797,7 @@ function rkBlokLop_(o, no, akum, plan){
   if(o.status || o.sub) t += '\nStatus: ' + rkEsc_([o.status, o.sub].filter(String).join(' / '));
   if(o.komit) t += '\nKomitmen GL: ' + rkEsc_(o.komit);
   if(o.diluarKomit) t += '\n⚠️ <b>Tidak masuk komitmen ' + o.diluarKomit + '</b>';
-  const mh = rkMatHariIni_(o.mat); if(o.terakhir) t += '\nUpdate terakhir: ' + rkEsc_(rkTglIndo_(o.terakhir)); else if(mh) t += '\n' + (o.lalu ? 'Update: ' : 'Hari ini: ') + mh;
+  const mh = rkMatHariIni_(o.mat); if(o.tglSheet) t += '\nUpdate sheet: ' + o.tglSheet; else if(o.terakhir) t += '\nUpdate terakhir: ' + rkEsc_(rkTglIndo_(o.terakhir)); else if(mh) t += '\n' + (o.lalu ? 'Update: ' : 'Hari ini: ') + mh;
   if(v.baris.length){
     t += '\n\nPlan vs terpasang' + (v.persen !== null ? ' (≈ ' + v.persen + '%)' : '') + ':';
     v.baris.slice(0, 10).forEach(function(x){ t += '\n• ' + x; });
@@ -773,9 +807,10 @@ function rkBlokLop_(o, no, akum, plan){
 }
 
 /** Susun pesan: per LAPORAN (PT3 = TA+FH+MAI, HEM, OLO) lalu per DISTRICT; satu pesan tiap kombinasi (dipecah hanya bila > 3800 karakter). */
-function rkSusun_(tanggal, waktuTampil){
+function rkSusun_(tanggal, waktuTampil, sheetHari){
   const log = rkBacaLog_(tanggal), plan = rkPlan_(), peta = {}, kom = {}, pesan = [];
   const semua = Object.keys(log.hariIni).map(function(k){ return log.hariIni[k]; }).filter(function(o){ return REKAP_PROGRAM[o.prog]; });
+  if(tanggal !== 'SEMUA' && sheetHari !== undefined){ try{ rkDariSheet_(tanggal, sheetHari, log.hariIni).forEach(function(o){ semua.push(o); }); }catch(e){} }
   semua.forEach(function(o){
     if(!peta[o.prog]) peta[o.prog] = rkPeta_(o.prog);
     o.district = peta[o.prog][o.id] || rkDistrikDariNama_(o.nama) || 'LAINNYA';
@@ -830,7 +865,7 @@ function rekap_(opsi){
   opsi = opsi || {};
   const sekarang = new Date(), tanggal = opsi.tanggal || rkTgl_(sekarang);
   const tampil = (tanggal === rkTgl_(sekarang) || tanggal === 'SEMUA') ? rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB' : 'Update tanggal ' + rkTglIndo_(new Date(tanggal + 'T12:00:00+07:00'));
-  let pesan = rkSusun_(tanggal, tampil);
+  let pesan = rkSusun_(tanggal, tampil, opsi.sheetHari);
   const wilPakai = opsi.wil || REKAP_WIL; if(wilPakai) pesan = pesan.filter(function(p){ return p.wil === wilPakai; });   /* hanya satu district */
   const uji = rkProp_('TG_TEST_CHAT'), hasil = [];
   pesan.forEach(function(p){
@@ -866,7 +901,7 @@ function rkKomitmenDulu_(opsi){ try{ kirimKomitmen_(opsi); }catch(e){ Logger.log
 const WIL_HARIAN = ['MEDAN', 'BINJAI'];   // district yang dikirim tiap kirimHarian / kirimMedanBinjai; per district: komitmen dulu, lalu rekap volume
 function rkHarian_(opsiRekap, tanpaKomitmen){
   WIL_HARIAN.forEach(function(w){
-    const o = {}; Object.keys(opsiRekap).forEach(function(k){ o[k] = opsiRekap[k]; }); o.wil = w;
+    const o = {}; Object.keys(opsiRekap).forEach(function(k){ o[k] = opsiRekap[k]; }); o.wil = w; if(o.sheetHari === undefined && o.tanggal !== 'SEMUA') o.sheetHari = 0;
     if(!tanpaKomitmen) rkKomitmenDulu_({ wil: w, tes: !!opsiRekap.tes });
     const r = rekap_(o);
     Logger.log(r.tanggal + ' ' + w + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update ' + w + ', rekap volume tidak dikirim'));
@@ -887,11 +922,12 @@ function rkTanggalTerakhir_(wil){
   });
   return best;
 }
-/** Kirim rekap volume dari update TERAKHIR tiap district (Medan, Binjai), walau bukan hari ini. Tanpa laporan komitmen. */
+/** SATU perintah: per district (Medan, Binjai) kirim komitmen PT3 TA, lalu rekap volume dari update TERAKHIR (walau bukan hari ini; LoP Instalasi yang hanya diupdate di sheet satu hari sebelumnya ikut). */
 function kirimTerakhir(){
   WIL_HARIAN.forEach(function(w){
     const t = rkTanggalTerakhir_(w); if(!t){ Logger.log(w + ': belum ada update sama sekali di LOG_PROGRESS'); return; }
-    const r = rekap_({ wil: w, tanggal: t });
+    rkKomitmenDulu_({ wil: w });
+    const r = rekap_({ wil: w, tanggal: t, sheetHari: 1 });
     Logger.log('Update terakhir ' + w + ' = ' + t + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak terkirim'));
   });
 }
