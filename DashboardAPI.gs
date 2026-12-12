@@ -763,7 +763,7 @@ function rkBlokLop_(o, no, akum, plan){
   if(o.status || o.sub) t += '\nStatus: ' + rkEsc_([o.status, o.sub].filter(String).join(' / '));
   if(o.komit) t += '\nKomitmen GL: ' + rkEsc_(o.komit);
   if(o.diluarKomit) t += '\n⚠️ <b>Tidak masuk komitmen ' + o.diluarKomit + '</b>';
-  const mh = rkMatHariIni_(o.mat); if(o.terakhir) t += '\nUpdate terakhir: ' + rkEsc_(rkTglIndo_(o.terakhir)); else if(mh) t += '\nHari ini: ' + mh;
+  const mh = rkMatHariIni_(o.mat); if(o.terakhir) t += '\nUpdate terakhir: ' + rkEsc_(rkTglIndo_(o.terakhir)); else if(mh) t += '\n' + (o.lalu ? 'Update: ' : 'Hari ini: ') + mh;
   if(v.baris.length){
     t += '\n\nPlan vs terpasang' + (v.persen !== null ? ' (≈ ' + v.persen + '%)' : '') + ':';
     v.baris.slice(0, 10).forEach(function(x){ t += '\n• ' + x; });
@@ -779,6 +779,7 @@ function rkSusun_(tanggal, waktuTampil){
   semua.forEach(function(o){
     if(!peta[o.prog]) peta[o.prog] = rkPeta_(o.prog);
     o.district = peta[o.prog][o.id] || rkDistrikDariNama_(o.nama) || 'LAINNYA';
+    o.lalu = tanggal !== 'SEMUA' && tanggal !== rkTgl_(new Date());
     if(!kom[o.prog]) kom[o.prog] = rkKomitSheet_(o.prog);
     const ks = kom[o.prog][o.id] || { km: '', st: '' };
     if(/instalasi/i.test(ks.st || o.status)){
@@ -828,7 +829,8 @@ function rkKirim_(chat, thread, teks){
 function rekap_(opsi){
   opsi = opsi || {};
   const sekarang = new Date(), tanggal = opsi.tanggal || rkTgl_(sekarang);
-  let pesan = rkSusun_(tanggal, rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB');
+  const tampil = (tanggal === rkTgl_(sekarang) || tanggal === 'SEMUA') ? rkTglIndo_(sekarang) + ' · ' + Utilities.formatDate(sekarang, 'Asia/Jakarta', 'HH:mm') + ' WIB' : 'Update tanggal ' + rkTglIndo_(new Date(tanggal + 'T12:00:00+07:00'));
+  let pesan = rkSusun_(tanggal, tampil);
   const wilPakai = opsi.wil || REKAP_WIL; if(wilPakai) pesan = pesan.filter(function(p){ return p.wil === wilPakai; });   /* hanya satu district */
   const uji = rkProp_('TG_TEST_CHAT'), hasil = [];
   pesan.forEach(function(p){
@@ -868,6 +870,29 @@ function rkHarian_(opsiRekap, tanpaKomitmen){
     if(!tanpaKomitmen) rkKomitmenDulu_({ wil: w, tes: !!opsiRekap.tes });
     const r = rekap_(o);
     Logger.log(r.tanggal + ' ' + w + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak ada update ' + w + ', rekap volume tidak dikirim'));
+  });
+}
+/** Tanggal (yyyy-MM-dd, WIB) update terakhir di LOG_PROGRESS untuk satu district; '' bila belum pernah ada. */
+function rkTanggalTerakhir_(wil){
+  const sh = SpreadsheetApp.openById(REKAP_SS).getSheetByName('LOG_PROGRESS'); if(!sh || sh.getLastRow() < 2) return '';
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues(), peta = {}, ok = {};
+  LAPORAN.forEach(function(l){ l.progs.forEach(function(p){ ok[p] = 1; }); });
+  let best = '';
+  rows.forEach(function(r){
+    const w = r[0] instanceof Date ? r[0] : new Date(r[0]); if(isNaN(w)) return;
+    const prog = String(r[1]), id = String(r[2]); if(!ok[prog] || !id) return;
+    if(!peta[prog]) peta[prog] = rkPeta_(prog);
+    if((peta[prog][id] || rkDistrikDariNama_(r[3]) || 'LAINNYA') !== wil) return;
+    const t = rkTgl_(w); if(t > best) best = t;
+  });
+  return best;
+}
+/** Kirim rekap volume dari update TERAKHIR tiap district (Medan, Binjai), walau bukan hari ini. Tanpa laporan komitmen. */
+function kirimTerakhir(){
+  WIL_HARIAN.forEach(function(w){
+    const t = rkTanggalTerakhir_(w); if(!t){ Logger.log(w + ': belum ada update sama sekali di LOG_PROGRESS'); return; }
+    const r = rekap_({ wil: w, tanggal: t });
+    Logger.log('Update terakhir ' + w + ' = ' + t + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak terkirim'));
   });
 }
 function kirimMedanBinjai(){ rkHarian_({}); }
@@ -974,7 +999,7 @@ function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
-const ext_ = { cek: cekTelegram, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { cek: cekTelegram, kirimTerakhir: kirimTerakhir, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
 
 return { doGet: (typeof doGet === 'function' ? doGet : null), doPost: (typeof doPost === 'function' ? doPost : null), uji: (typeof uji === 'function' ? uji : function(){}), ext: (typeof ext_ !== 'undefined' ? ext_ : null) };
 })();
@@ -1015,6 +1040,7 @@ function kirimKomitmenPt3(){ ModRekap.ext.komitmenKirim(); }
 function kirimTesKomitmenPt3(){ ModRekap.ext.komitmenTes(); }
 function kirimRekapBinjai(){ ModRekap.ext.kirimBinjai(); }
 function kirimRekapMedan(){ ModRekap.ext.kirimMedan(); }
+function kirimRekapTerakhir(){ ModRekap.ext.kirimTerakhir(); }
 function kirimRekapSemua(){ ModRekap.ext.kirimSemua(); }
 function kirimRekapMedanBinjai(){ ModRekap.ext.kirimMedanBinjai(); }
 function cekTelegram(){ ModRekap.ext.cek(); }
