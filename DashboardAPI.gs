@@ -1041,14 +1041,13 @@ function kirimKomitmen_(opsi){
   const rt = wil && ROUTE_DISTRICT[wil], tujuan = opsi.ke && !(opsi.tes || uji) ? opsi.ke : (opsi.tes || uji) ? { chat: uji, thread: 0 } : (rt ? { chat: rt.chat, thread: rt.thread || 0 } : { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 });
   rkKirim_(tujuan.chat, tujuan.thread, m.teks); Logger.log('Komitmen PT3 terkirim ke ' + tujuan.chat + (tujuan.thread ? '#' + tujuan.thread : '')); return m;
 }
-/** Komitmen PT3 TA Medan + Binjai ke grup SINERGI, topik PT3 TA (rekap volume TIDAK ikut). */
-const SINERGI_PT3TA = { chat: '-1003727486384', thread: 5 };
-function kirimKomitmenSinergi(){ ['MEDAN', 'BINJAI'].forEach(function(w){ try{ kirimKomitmen_({ wil: w, ke: SINERGI_PT3TA }); }catch(e){ Logger.log('Komitmen ' + w + ' GAGAL: ' + e.message); } }); }
+/** Komitmen PT3 TA Medan + Binjai ke grup ED (CHAT_REKAP, topik General); rekap volume TIDAK ikut. */
+function kirimKomitmenGrupEd(){ ['MEDAN', 'BINJAI'].forEach(function(w){ try{ kirimKomitmen_({ wil: w, ke: { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 } }); }catch(e){ Logger.log('Komitmen ' + w + ' GAGAL: ' + e.message); } }); }
 function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
-const ext_ = { cek: cekTelegram, komitmenSinergi: kirimKomitmenSinergi, hentikan: hentikanTrigger, kirimTerakhir: kirimTerakhir, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { cek: cekTelegram, komitmenGrupEd: kirimKomitmenGrupEd, hentikan: hentikanTrigger, kirimTerakhir: kirimTerakhir, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
 
 return { doGet: (typeof doGet === 'function' ? doGet : null), doPost: (typeof doPost === 'function' ? doPost : null), uji: (typeof uji === 'function' ? uji : function(){}), ext: (typeof ext_ !== 'undefined' ? ext_ : null) };
 })();
@@ -1096,6 +1095,6 @@ function cekTelegram(){ ModRekap.ext.cek(); }
 function kirimRekapTes(){ ModRekap.ext.kirimTes(); }
 function kirimRekapKemarin(){ ModRekap.ext.kirimKemarin(); }
 function kirimRekapTesKemarin(){ ModRekap.ext.kirimTesKemarin(); }
-function kirimKomitmenSinergi(){ ModRekap.ext.komitmenSinergi(); }
+function kirimKomitmenGrupEd(){ ModRekap.ext.komitmenGrupEd(); }
 function pasangTriggerRekap(){ ModRekap.ext.pasangTrigger(); }
 function hentikanTriggerRekap(){ ModRekap.ext.hentikan(); }
