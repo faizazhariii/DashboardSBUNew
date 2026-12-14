@@ -426,7 +426,7 @@ function kmSusun_(wil){
   const utama = keys.filter(function(k){ return parseInt(k, 10) !== 0; });
   utama.forEach(function(k){ const a = d.agg[k], l = a.ta[0] + a.fh[0], p = a.ta[1] + a.fh[1]; tot.lop += l; tot.port += p });
   let t = '📡 <b>KOMITMEN GOLIVE · PT3 TA</b>\n📍 <b>' + rkEsc_(wil || 'SEMUA DISTRICT') + '</b> · ' + BLN_INDO_[d.bln - 1] + ' ' + d.thn + '\n🕔 ' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\n' + GARIS;
-  utama.slice().reverse().forEach(function(k){ t += '\n\n' + blok(k); });
+  utama.forEach(function(k){ t += '\n\n' + blok(k); });
   return { teks: t.replace(/\s+$/, ''), tot: tot };
 }
 function kirimKomitmen_(opsi){
