@@ -9250,7 +9250,7 @@ const _woDate = v => { const d = parseDMY(v); return d ? d.getTime() : 0; };
 const PT3_COLS = [
   {k:'id',    label:'ID',            stk:1, val:r=>pt3Get(r,'ID-IHLD')},
   {k:'lop',   label:'Nama LOP',      cls:'name', stk2:1, val:r=>pt3Get(r,'NAMA LOP')},
-  {k:'kml',   label:'KML',           val:r=>(window.KML_IHLD&&window.KML_IHLD[String(pt3Get(r,'ID-IHLD')||'').trim()])?'Ada KML':'', html:r=>window.kmlIhldCell?kmlIhldCell(pt3Get(r,'ID-IHLD')):'—'},
+  {k:'kml',   label:'KML / BoQ',         val:r=>(window.KML_IHLD&&window.KML_IHLD[String(pt3Get(r,'ID-IHLD')||'').trim()])?'Ada KML':'', html:r=>window.kmlIhldCell?kmlIhldCell(pt3Get(r,'ID-IHLD')):'—'},
   {k:'branch',label:'Branch',        val:r=>pt3Get(r,'BRANCH FMC')},
   {k:'sto',   label:'STO',           val:r=>pt3Get(r,'STO')},
   {k:'mitra', label:'Mitra',         val:r=>pt3Get(r,'Mitra')},
@@ -10870,7 +10870,7 @@ function pt3fhMySave(id,t){ const m=pt3fhMyLoad(); if(t) m[id]={t,ts:Date.now()}
 const PT3FH_COLS = [
   {k:'id',    label:'ID',            stk:1, val:r=>pt3fhGet(r,'ID-IHLD')},
   {k:'lop',   label:'Nama LOP',      cls:'name', stk2:1, val:r=>pt3fhGet(r,'NAMA LOP')},
-  {k:'kml',   label:'KML',           val:r=>(window.KML_IHLD&&window.KML_IHLD[String(pt3fhGet(r,'ID-IHLD')||'').trim()])?'Ada KML':'', html:r=>window.kmlIhldCell?kmlIhldCell(pt3fhGet(r,'ID-IHLD')):'—'},
+  {k:'kml',   label:'KML / BoQ',         val:r=>(window.KML_IHLD&&window.KML_IHLD[String(pt3fhGet(r,'ID-IHLD')||'').trim()])?'Ada KML':'', html:r=>window.kmlIhldCell?kmlIhldCell(pt3fhGet(r,'ID-IHLD')):'—'},
   {k:'branch',label:'Branch',        val:r=>pt3fhGet(r,'BRANCH FMC')},
   {k:'sto',   label:'STO',           val:r=>pt3fhGet(r,'STO')},
   {k:'mitra', label:'Mitra',         val:r=>pt3fhGet(r,'Mitra')},
@@ -12065,7 +12065,7 @@ function pt3maiMySave(id,t){ const m=pt3maiMyLoad(); if(t) m[id]={t,ts:Date.now(
 const PT3MAI_COLS = [
   {k:'id',    label:'ID',            stk:1, val:r=>pt3maiGet(r,'ID-IHLD')},
   {k:'lop',   label:'Nama LOP',      cls:'name', stk2:1, val:r=>pt3maiGet(r,'NAMA LOP')},
-  {k:'kml',   label:'KML',           val:r=>(window.KML_IHLD&&window.KML_IHLD[String(pt3maiGet(r,'ID-IHLD')||'').trim()])?'Ada KML':'', html:r=>window.kmlIhldCell?kmlIhldCell(pt3maiGet(r,'ID-IHLD')):'—'},
+  {k:'kml',   label:'KML / BoQ',         val:r=>(window.KML_IHLD&&window.KML_IHLD[String(pt3maiGet(r,'ID-IHLD')||'').trim()])?'Ada KML':'', html:r=>window.kmlIhldCell?kmlIhldCell(pt3maiGet(r,'ID-IHLD')):'—'},
   {k:'branch',label:'Branch',        val:r=>pt3maiGet(r,'BRANCH FMC')},
   {k:'sto',   label:'STO',           val:r=>pt3maiGet(r,'STO')},
   {k:'mitra', label:'Mitra',         val:r=>pt3maiGet(r,'Mitra')},
@@ -13134,7 +13134,7 @@ oloLoadDataAuto();
 </script>
 <script src="ppt-rekap.js?v=20261120a"></script>
 <script src="monitor.js?v=20261103b"></script>
-<script src="kml-links.js?v=20261208a"></script>
+<script src="kml-links.js?v=20261214a"></script>
 <script src="qe-recap.js?v=20261208a"></script>
 <script src="topo.js?v=20261111e"></script>
 <script src="kml.js?v=20261111h"></script>

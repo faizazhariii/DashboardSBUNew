@@ -122,9 +122,23 @@
   /* KML per ID-IHLD dari tab PLAN_IHLD (diisi sinkron iHLD): dipakai kolom KML di PT3 TA/FH/MAI & HEM */
   const IHLD_SHEET = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM', IHLD_GID = '711597840';
   window.KML_IHLD = {};
+  window.BOQ_IHLD = {};
   window.kmlIhldCell = function(id){
-    const u = window.KML_IHLD[String(id||'').trim()];
-    return u ? `<a href="${u}" target="_blank" rel="noopener" title="Buka KML dari iHLD (Google Drive)" style="font-weight:700;text-decoration:none;">KML</a>` : '—';
+    const k = String(id||'').trim(), u = window.KML_IHLD[k], b = window.BOQ_IHLD[k], st = 'font-weight:700;text-decoration:none;';
+    const a = [];
+    if(u) a.push(`<a href="${u}" target="_blank" rel="noopener" title="Buka KML dari iHLD (Google Drive)" style="${st}">KML</a>`);
+    if(b) a.push(`<a href="${b}" target="_blank" rel="noopener" title="Buka BoQ dari iHLD (Google Drive)" style="${st}">BoQ</a>`);
+    return a.length ? a.join(' · ') : '—';
+  };
+  /* BoQ per ID-IHLD dari tab PLAN_BOQ_LINK (diisi sinkron iHLD) */
+  window.boqIhldLoad = async function(){
+    try{
+      const r = await fetch('https://docs.google.com/spreadsheets/d/' + IHLD_SHEET + '/gviz/tq?tqx=out:csv&sheet=PLAN_BOQ_LINK', {cache:'no-store'}); if(!r.ok) return;
+      const d = Papa.parse(await r.text(), {header:false, skipEmptyLines:true}).data; if(!d.length || String(d[0][0]).trim().toUpperCase() !== 'ID-IHLD') return;
+      const m = {}; d.slice(1).forEach(row=>{ const id = String(row[0]||'').trim(), u = String(row[1]||'').trim(); if(id && /^https?:/i.test(u)) m[id] = u; });
+      window.BOQ_IHLD = m;
+      ['pt3RenderTable','pt3fhRenderTable','pt3maiRenderTable','hemRenderTable','oloRenderTable'].forEach(f=>{ try{ window[f] && window[f](); }catch(e){} });
+    }catch(e){}
   };
   window.kmlIhldLoad = async function(){
     try{
@@ -138,5 +152,5 @@
       document.dispatchEvent(new Event('kmlihld'));
     }catch(e){}
   };
-  window.addEventListener('load', function(){ setTimeout(function(){ window.kmlIhldLoad && kmlIhldLoad(); }, 1500); });
+  window.addEventListener('load', function(){ setTimeout(function(){ window.kmlIhldLoad && kmlIhldLoad(); window.boqIhldLoad && boqIhldLoad(); }, 1500); });
 })();

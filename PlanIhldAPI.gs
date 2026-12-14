@@ -20,7 +20,7 @@ const ID_SOURCES = [
 const OUT_SS = '';
 /* BoQ lebih tua dari ini (hari) diambil ulang otomatis oleh sinkron berikutnya (menangkap revisi desain). */
 const REFRESH_DAYS = 14;
-const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD', TAB_MANUAL = 'PLAN_MANUAL', TAB_PRIO = 'PLAN_PRIORITAS', TAB_KAT = 'PLAN_KATALOG';
+const TAB_PLAN = 'PLAN_IHLD', KML_FOLDER = 'KML_IHLD', TAB_MANUAL = 'PLAN_MANUAL', TAB_PRIO = 'PLAN_PRIORITAS', TAB_KAT = 'PLAN_KATALOG', BOQ_FOLDER = 'BOQ_IHLD', TAB_BOQL = 'PLAN_BOQ_LINK';
 /* Satu LoP = satu baris. Kolom tetap di kiri, lalu satu kolom per designator (volume): ODP, TIANG, KABEL. */
 const FIXED = ['ID-IHLD', 'NAMA PROYEK', 'DIAMBIL', 'BOQ', 'TOTAL BOQ (Rp)', 'TOTAL TIANG (unit)', 'TOTAL KABEL (m)', 'TOTAL ODP (unit)', 'KML', 'KML LINK'];
 
@@ -98,6 +98,29 @@ function saveKml_(id, b64){
   const folder = kmlFolder_(), name = id + '.kml', blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/vnd.google-earth.kml+xml', name), it = folder.getFilesByName(name);
   let f; if(it.hasNext()){ f = it.next(); f.setContent(blob.getDataAsString('UTF-8')); } else f = folder.createFile(blob);
   return { fileId: f.getId(), url: f.getUrl() };
+}
+/* Berkas BoQ (xlsx) disimpan ke Drive (folder BOQ_IHLD) dan tautannya dicatat di tab PLAN_BOQ_LINK, supaya bisa dibuka dari web di sebelah KML. */
+function boqFolder_(){ const it = DriveApp.getFoldersByName(BOQ_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(BOQ_FOLDER); }
+function saveBoq_(id, b64){
+  const folder = boqFolder_(), name = id + '.xlsx', blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name), it = folder.getFilesByName(name);
+  while(it.hasNext()) it.next().setTrashed(true);   /* xlsx biner: berkas lama dibuang, diganti yang baru */
+  return { url: folder.createFile(blob).getUrl() };
+}
+function boqLinkSheet_(){
+  const ss = open_(OUT_SS || MAIN_SS); let sh = ss.getSheetByName(TAB_BOQL);
+  if(!sh){ sh = ss.insertSheet(TAB_BOQL); sh.getRange(1, 1, 1, 3).setValues([['ID-IHLD', 'BOQ LINK', 'DIAMBIL']]); sh.setFrozenRows(1); }
+  return sh;
+}
+function boqLinks_(){
+  const sh = boqLinkSheet_(), n = sh.getLastRow(), out = {}; if(n < 2) return out;
+  sh.getRange(2, 1, n - 1, 2).getValues().forEach(function(r){ const id = String(r[0]).trim(); if(id && /^https?:/i.test(String(r[1]))) out[id] = String(r[1]); });
+  return out;
+}
+function boqLinkSet_(add){   /* add: {id: url} -> upsert */
+  const ids = Object.keys(add); if(!ids.length) return;
+  const sh = boqLinkSheet_(), n = sh.getLastRow(), pos = {}; if(n >= 2) sh.getRange(2, 1, n - 1, 1).getValues().forEach(function(r, i){ pos[String(r[0]).trim()] = i + 2; });
+  const now = new Date(); let next = Math.max(n, 1) + 1;
+  ids.forEach(function(id){ const row = pos[id] || next++; sh.getRange(row, 1, 1, 3).setValues([[id, add[id], now]]); });
 }
 function readIds_(only){
   const out = {}; ID_SOURCES.forEach(function(s){
@@ -218,7 +241,9 @@ function doGet(e){
   if(p.action === 'ids'){
     const lim = Date.now() - REFRESH_DAYS * 86400000, rows = readTable_(planSheet_()), done = [], pr = prioMap_();
     rows.forEach(function(r){ const t = r.diambil instanceof Date ? r.diambil.getTime() : Date.parse(r.diambil); if(!t) return; if(pr[r.id] && t < pr[r.id]) return;   /* diminta ambil ulang dan belum diambil sesudah permintaan */ if(r.boq === 'MANUAL' && r.kml === 'OK') done.push(r.id); else if(r.boq === 'OK' && String(r.kml).indexOf('GAGAL') !== 0 && t > lim) done.push(r.id); else if(r.boq === 'KOSONG' && t > Date.now() - 3 * 86400000) done.push(r.id); });   /* KOSONG = iHLD tidak punya file: jangan diulang tiap sinkron (coba lagi tiap 3 hari) */
-    return json_({ ok: true, ids: readIds_(p.gids ? String(p.gids).split(',') : null), done: done, total: rows.length, refreshHari: REFRESH_DAYS });
+    const links = boqLinks_(), byId = {}; rows.forEach(function(r){ byId[r.id] = r; });
+    const done2 = done.filter(function(id){ return !(byId[id] && byId[id].boq === 'OK') || links[id]; });   /* BoQ sudah OK tapi berkasnya belum tersimpan di Drive -> ambil ulang sekali */
+    return json_({ ok: true, ids: readIds_(p.gids ? String(p.gids).split(',') : null), done: done2, total: rows.length, refreshHari: REFRESH_DAYS });
   }
   if(p.action === 'ping') return json_({ ok: true });
   return json_({ ok: true, info: 'PlanIhldAPI siap', tab: TAB_PLAN });
@@ -231,14 +256,14 @@ function doPost(e){
     if(b.action === 'plan_set') return json_(planSet_(b));
     if(b.action === 'plan_prio') return json_(planPrio_(b));
     if(b.action !== 'put') return json_({ ok: false, err: 'aksi tidak dikenal' });
-    const sh = planSheet_(), now = new Date(), ups = [], res = [], katItems = [];
+    const sh = planSheet_(), now = new Date(), ups = [], res = [], katItems = [], boqNew = {};
     (b.items || []).forEach(function(it){
       const id = String(it.id), u = { id: id, boqStat: 'KOSONG', kmlStat: 'KOSONG', des: {}, nama: '', totalBoq: '', kmlLink: '' };
-      try{ if(it.boq){ const r = parseBoqBase64_(it.boq); u.nama = r.nama; u.totalBoq = r.totalMat + r.totalJasa; r.items.forEach(function(x){ const k = desKey_(x.des); u.des[k] = (u.des[k] || 0) + x.vol; katItems.push(x); }); u.boqStat = 'OK'; } }catch(err){ u.boqStat = 'GAGAL: ' + err.message; }
+      try{ if(it.boq){ const r = parseBoqBase64_(it.boq); u.nama = r.nama; u.totalBoq = r.totalMat + r.totalJasa; r.items.forEach(function(x){ const k = desKey_(x.des); u.des[k] = (u.des[k] || 0) + x.vol; katItems.push(x); }); u.boqStat = 'OK'; try{ u.boqLink = saveBoq_(id, it.boq).url; boqNew[id] = u.boqLink; }catch(err){ u.boqLink = ''; } } }catch(err){ u.boqStat = 'GAGAL: ' + err.message; }
       try{ if(it.kml){ u.kmlLink = saveKml_(id, it.kml).url; u.kmlStat = 'OK'; } }catch(err){ u.kmlStat = 'GAGAL: ' + err.message; }
       ups.push(u); res.push({ id: id, boq: u.boqStat, kml: u.kmlStat, kolom: Object.keys(u.des).length });
     });
-    writeTable_(sh, applyUpdates_(readTable_(sh), ups, now)); try{ katalogUpdate_(katItems); }catch(err){}
+    writeTable_(sh, applyUpdates_(readTable_(sh), ups, now)); try{ katalogUpdate_(katItems); }catch(err){} try{ boqLinkSet_(boqNew); }catch(err){}
     return json_({ ok: true, hasil: res });
   }catch(err){ return json_({ ok: false, err: String(err && err.message || err) }); }
   finally{ lock.releaseLock(); }
