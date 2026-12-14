@@ -260,6 +260,7 @@ let DATA = {};   // key -> [records]
 let ERRS = {};
 let KMLBOQ = {}; // ID-IHLD -> {kml, boq}
 let loadedAt = null;
+let selYM = null; // [tahun, bulan(0-11)] yang dipilih di dropdown komitmen
 
 async function loadKmlBoq(){
   const map = {};
@@ -395,8 +396,21 @@ function donut(segs, size, sw, center){
   return `<div class="dn" style="width:${size}px;height:${size}px">${h}</svg><div class="c">${center||''}</div></div>`;
 }
 const fmt = (n)=> n.toLocaleString('id-ID');
+function monthOpts(sel){
+  const d = new Date(); d.setDate(1);
+  const base = new Date(d.getFullYear(), d.getMonth()-12, 1);
+  let opts = '';
+  for(let i=0;i<16;i++){
+    const dt = new Date(base.getFullYear(), base.getMonth()+i, 1);
+    const sl = (sel[0]===dt.getFullYear() && sel[1]===dt.getMonth()) ? ' selected' : '';
+    opts += `<option value="${dt.getFullYear()}-${dt.getMonth()}"${sl}>${BULAN[dt.getMonth()]} ${dt.getFullYear()}</option>`;
+  }
+  return opts;
+}
 function renderSum(){
-  const now = new Date(), ym = [now.getFullYear(), now.getMonth()], t0 = today0();
+  const now = new Date(), t0 = today0();
+  if(!selYM) selYM = [now.getFullYear(), now.getMonth()];
+  const ym = selYM;
   const all = allRecs(), g = cnt(all,'golive'), o = cnt(all,'ogp'), d = cnt(all,'drop');
   const pct = all.length ? Math.round(g/all.length*100) : 0;
   let h = `<div class="card"><div class="hero">${donut([{v:g,col:'var(--ok)'},{v:o,col:'var(--ogp)'},{v:d,col:'var(--drop)'}], 120, 14, `<b>${pct}%</b><span>Golive</span>`)}
@@ -405,6 +419,8 @@ function renderSum(){
       <div class="k ok" data-go="golive"><b>${fmt(g)}</b><span>OA / Golive</span></div>
       <div class="k og" data-go="ogp"><b>${fmt(o)}</b><span>OGP</span></div>
       <div class="k dr" data-go="drop"><b>${fmt(d)}</b><span>Drop</span></div></div></div></div>`;
+
+  h += `<div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span style="font-size:12.5px;font-weight:600;color:var(--dim)">Bulan komitmen</span><select id="ymSel" style="font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:9px;padding:6px 9px">${monthOpts(ym)}</select></div>`;
 
   /* ===== Komitmen bulan ini (semua sumber yang punya komitmen) ===== */
   const inM = (r)=> r.kd && r.kd.getFullYear()===ym[0] && r.kd.getMonth()===ym[1];
@@ -472,7 +488,8 @@ function renderSum(){
   });
 
   /* ===== Rekap Progres: berkomitmen vs tidak, per sumber ===== */
-  h += `<div class="sec">Rekap Progres per Sumber <small>${SOURCES.some(s=>s.portField)?'port / jumlah LoP':'jumlah LoP'}</small></div>`;
+  h += `<div class="sec">Rekap Progres per Sumber <small>berkomitmen ${BULAN[ym[1]]} ${ym[0]}</small></div>`;
+  const inYM = (r)=> r.kd && r.kd.getFullYear()===ym[0] && r.kd.getMonth()===ym[1];
   SOURCES.forEach(s=>{
     const arr = DATA[s.key]||[]; if(!arr.length) return;
     const statuses = [...new Set(arr.map(r=> r.status))].sort(progSort);
@@ -480,7 +497,7 @@ function renderSum(){
     let rows = '', totC = 0, totN = 0;
     statuses.forEach(st=>{
       const recs = arr.filter(r=> r.status === st);
-      const c = val(recs.filter(r=> r.komit)), n = val(recs.filter(r=> !r.komit));
+      const c = val(recs.filter(inYM)), n = val(recs.filter(r=> !inYM(r)));
       totC += c; totN += n;
       rows += `<tr><td>${esc(st)}</td><td>${fmt(c)}</td><td>${fmt(n)}</td></tr>`;
     });
@@ -489,6 +506,8 @@ function renderSum(){
       <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${fmt(totC)}</td><td>${fmt(totN)}</td></tr></tfoot></table></div>`;
   });
   const el = document.getElementById('vSum'); el.innerHTML = h;
+  const ymSel = document.getElementById('ymSel');
+  if(ymSel) ymSel.onchange = (e)=>{ const [yy,mm] = e.target.value.split('-').map(Number); selYM = [yy,mm]; renderSum(); };
   el.querySelectorAll('[data-go]').forEach(x=> x.onclick = ()=> goCek({cat:x.dataset.go}));
   el.querySelectorAll('.pill').forEach(x=> x.onclick = (e)=>{ e.stopPropagation(); goCek({src:x.dataset.src, cat:x.dataset.cat||'', quick:x.dataset.quick||''}); });
   el.querySelectorAll('.lg').forEach(x=> x.onclick = ()=> goCek({src:x.dataset.src||'', cat:x.dataset.cat||'', quick:x.dataset.p||''}));
