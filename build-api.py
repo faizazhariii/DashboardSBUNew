@@ -50,7 +50,7 @@ function ujiRekap(){ ModRekap.uji(); }
 /* Rekap Telegram: dipanggil dari editor / trigger */
 function kirimRekapHarian(){ ModRekap.ext.kirimHarian(); }
 function izinkanTelegram(){ ModRekap.ext.izinkan(); }\nfunction previewKomitmenPt3(){ ModRekap.ext.komitmenPreview(); }\nfunction kirimKomitmenPt3(){ ModRekap.ext.komitmenKirim(); }\nfunction kirimTesKomitmenPt3(){ ModRekap.ext.komitmenTes(); }\nfunction kirimRekapBinjai(){ ModRekap.ext.kirimBinjai(); }\nfunction kirimRekapMedan(){ ModRekap.ext.kirimMedan(); }\nfunction kirimRekapTerakhir(){ ModRekap.ext.kirimTerakhir(); }\nfunction kirimRekapSemua(){ ModRekap.ext.kirimSemua(); }\nfunction kirimRekapMedanBinjai(){ ModRekap.ext.kirimMedanBinjai(); }\nfunction cekTelegram(){ ModRekap.ext.cek(); }\nfunction kirimRekapTes(){ ModRekap.ext.kirimTes(); }\nfunction kirimRekapKemarin(){ ModRekap.ext.kirimKemarin(); }\nfunction kirimRekapTesKemarin(){ ModRekap.ext.kirimTesKemarin(); }
-function kirimKomitmenGrupEd(){ ModRekap.ext.komitmenGrupEd(); }\nfunction pasangTriggerRekap(){ ModRekap.ext.pasangTrigger(); }\nfunction hentikanTriggerRekap(){ ModRekap.ext.hentikan(); }
+function kirimKomitmenGrupEd(){ ModRekap.ext.komitmenGrupEd(); }\nfunction previewProgresInstalasi(){ ModRekap.ext.piPreview(); }\nfunction kirimProgresInstalasiGrupEd(){ ModRekap.ext.piKirim(); }\nfunction pasangTriggerRekap(){ ModRekap.ext.pasangTrigger(); }\nfunction hentikanTriggerRekap(){ ModRekap.ext.hentikan(); }
 """)
 open('DashboardAPI.gs','w',encoding='utf-8').write("\n".join(out))
 print('DashboardAPI.gs dibuat:', sum(len(x.splitlines()) for x in out), 'baris')

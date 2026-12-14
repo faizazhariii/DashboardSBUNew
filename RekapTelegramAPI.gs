@@ -63,7 +63,7 @@ function rkPlan_(){
 /** Baca LOG_PROGRESS: update hari ini (WIB) + akumulasi semua waktu per LoP. */
 function rkBacaLog_(tanggal){
   const sh = SpreadsheetApp.openById(REKAP_SS).getSheetByName('LOG_PROGRESS');
-  const hasil = { hariIni: {}, akum: {} };
+  const hasil = { hariIni: {}, akum: {}, terakhir: {} };
   if(!sh || sh.getLastRow() < 2) return hasil;
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 14).getValues();
   rows.forEach(function(r){
@@ -72,6 +72,7 @@ function rkBacaLog_(tanggal){
     let m = {}; try{ m = JSON.parse(r[13] || '{}'); }catch(e){}
     const kunci = prog + '|' + id, a = hasil.akum[kunci] = hasil.akum[kunci] || {};
     Object.keys(m).forEach(function(k){ a[k] = (a[k] || 0) + Number(m[k] || 0); });
+    if(!hasil.terakhir[kunci] || w > hasil.terakhir[kunci]) hasil.terakhir[kunci] = w;
     if(tanggal !== 'SEMUA' && rkTgl_(w) !== tanggal) return;   /* 'SEMUA' = semua update sepanjang waktu */
     const o = hasil.hariIni[kunci] = hasil.hariIni[kunci] || { prog: prog, id: id, nama: String(r[3]), oleh: {}, status: '', sub: '', komit: '', detail: '', mat: {}, n: 0, terakhir: null };
     if(tanggal === 'SEMUA' && (!o.terakhir || w > o.terakhir)) o.terakhir = w;
@@ -441,4 +442,45 @@ function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
-const ext_ = { cek: cekTelegram, komitmenGrupEd: kirimKomitmenGrupEd, hentikan: hentikanTrigger, kirimTerakhir: kirimTerakhir, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+
+/* ================= LAPORAN: PROGRESS INSTALASI (semua LoP berstatus Instalasi: kabel, tiang, ODP vs plan) ================= */
+const PI_KAT = [ { nama: 'Kabel', re: /^(AC-OF|KABEL)/i, sat: 'm' }, { nama: 'Tiang', re: /^(PU-S|TIANG)/i, sat: 'btg' }, { nama: 'ODP', re: /^ODP/i, sat: 'unit' } ];
+function piSusun_(wil){
+  const src = KM_SUMBER[0], sh = SpreadsheetApp.openById(REKAP_SS).getSheets().filter(function(x){ return x.getSheetId() === src.gid; })[0]; if(!sh) throw new Error('Sheet ' + src.k + ' tidak ditemukan');
+  const v = sh.getDataRange().getValues(), h = v[0].map(function(x){ return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); });
+  const ci = { id: h.indexOf('ID-IHLD'), nama: h.indexOf('NAMA LOP'), st: h.indexOf('STATUS'), port: h.indexOf('PORT PLAN'), km: h.indexOf('KOMITMEN GOLIVE'), br: h.indexOf('BRANCH FMC') };
+  Object.keys(ci).forEach(function(k){ if(ci[k] < 0) throw new Error('Kolom ' + k + ' tidak ada di sheet ' + src.k); });
+  const log = rkBacaLog_('SEMUA'), plan = rkPlan_(), w = new Date(), wb = new Date(Date.now() + 7 * 3600 * 1000), items = [];
+  for(let i = 1; i < v.length; i++){
+    const r = v[i], id = String(r[ci.id]).trim(); if(!id || !/^5\b/.test(String(r[ci.st]).trim())) continue;
+    if(wil && rkNormDistrict_(r[ci.br]) !== wil) continue;
+    const b = kmBulan_(r[ci.km]), diKomit = !!b && b.m === wb.getUTCMonth() + 1 && (!b.y || b.y === wb.getUTCFullYear());
+    items.push({ id: id, nama: String(r[ci.nama]).trim(), port: Number(String(r[ci.port]).replace(/[^\d]/g, '')) || 0, diKomit: diKomit, akum: log.akum[src.k + '|' + id] || {}, plan: plan[id] || {}, tgl: log.terakhir[src.k + '|' + id] });
+  }
+  items.sort(function(a, b){ return b.port - a.port || String(a.nama).localeCompare(String(b.nama)); });
+  const GARIS = '━━━━━━━━━━━━━━━━', bar = function(p){ const n = Math.max(0, Math.min(5, Math.round(p / 20))); return '▰▰▰▰▰'.slice(0, n) + '▱▱▱▱▱'.slice(0, 5 - n); };
+  const jum = function(o, re){ return Object.keys(o).reduce(function(a, k){ return re.test(k) ? a + Number(o[k] || 0) : a; }, 0); };
+  let t = '<b>PROGRESS INSTALASI · PT3 TA</b>\n<b>' + rkEsc_(wil || 'SEMUA DISTRICT') + '</b> · ' + BLN_INDO_[wb.getUTCMonth()] + ' ' + wb.getUTCFullYear() + '\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\n' + GARIS + '\n\n<b>INSTALASI</b> · ' + items.length + ' LoP · <b>' + kmRibu_(items.reduce(function(a, o){ return a + o.port; }, 0)) + '</b> port';
+  items.forEach(function(o){
+    t += '\n\n• ' + rkEsc_(kmNama_(o.nama, o.id)) + '\n    <code>' + rkEsc_(o.id) + '</code> · <b>' + o.port + '</b> port · ' + (o.tgl ? 'update ' + rkEsc_(rkTglIndo_(o.tgl).replace(/^[^,]+,\s*/, '').replace(/\s\d{4}$/, '')) : 'belum ada update web');
+    if(!o.diKomit) t += '\n    <i>tidak masuk komitmen bulan ini</i>';
+    const baris = PI_KAT.map(function(k){
+      const p = jum(o.plan, k.re), d = jum(o.akum, k.re); if(!p && !d) return '';
+      const pc = p ? Math.round(d / p * 100) : null;
+      return k.nama.padEnd(6) + (kmRibu_(d) + '/' + (p ? kmRibu_(p) : '-')).padStart(11) + ' ' + k.sat.padEnd(4) + (pc === null ? '' : String(pc).padStart(4) + '% ' + bar(Math.min(100, pc)));
+    }).filter(String);
+    t += baris.length ? '\n<pre>' + rkEsc_(baris.join('\n')) + '</pre>' : '\n    <i>plan / volume belum ada</i>';
+  });
+  return { teks: t.replace(/\s+$/, ''), jumlah: items.length };
+}
+function kirimProgresInstalasi_(opsi){
+  opsi = opsi || {}; const m = piSusun_(opsi.wil);
+  if(opsi.kering){ Logger.log(m.teks.replace(/<[^>]+>/g, '')); return m; }
+  const uji = rkProp_('TG_TEST_CHAT'), tujuan = uji ? { chat: uji, thread: 0 } : (opsi.ke || { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 });
+  rkKirim_(tujuan.chat, tujuan.thread, m.teks); Logger.log('Progress instalasi ' + (opsi.wil || '') + ' terkirim ke ' + tujuan.chat); return m;
+}
+function previewProgresInstalasi(){ ['MEDAN', 'BINJAI'].forEach(function(w){ kirimProgresInstalasi_({ wil: w, kering: true }); }); }
+/** Progress instalasi Medan + Binjai ke grup ED (CHAT_REKAP). */
+function kirimProgresInstalasiGrupEd(){ ['MEDAN', 'BINJAI'].forEach(function(w){ try{ kirimProgresInstalasi_({ wil: w }); }catch(e){ Logger.log('Progress instalasi ' + w + ' GAGAL: ' + e.message); } }); }
+
+const ext_ = { piPreview: previewProgresInstalasi, piKirim: kirimProgresInstalasiGrupEd, cek: cekTelegram, komitmenGrupEd: kirimKomitmenGrupEd, hentikan: hentikanTrigger, kirimTerakhir: kirimTerakhir, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
