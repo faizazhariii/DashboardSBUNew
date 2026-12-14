@@ -1042,16 +1042,17 @@ function kirimKomitmen_(opsi){
   const rt = wil && ROUTE_DISTRICT[wil], tujuan = opsi.ke && !(opsi.tes || uji) ? opsi.ke : (opsi.tes || uji) ? { chat: uji, thread: 0 } : (rt ? { chat: rt.chat, thread: rt.thread || 0 } : { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 });
   rkKirim_(tujuan.chat, tujuan.thread, m.teks); Logger.log('Komitmen PT3 terkirim ke ' + tujuan.chat + (tujuan.thread ? '#' + tujuan.thread : '')); return m;
 }
-/** Komitmen PT3 TA Medan + Binjai ke grup ED (CHAT_REKAP, topik General); rekap volume TIDAK ikut. */
-/** SATU perintah ke grup ED: per district (Medan, Binjai) komitmen, lalu REKAP UPDATE PROGRESS semua LoP Instalasi. */
+/** SATU perintah ke grup ED: per district (Medan, Binjai) komitmen, lalu REKAP UPDATE PROGRESS semua LoP Instalasi = 4 pesan. */
 function kirimLaporanGrupEd(){
   const ke = { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 };
+  Logger.log('kirimLaporanGrupEd v18:05 -> 4 pesan (komitmen + progres Instalasi, Medan & Binjai) ke ' + ke.chat + (rkProp_('TG_TEST_CHAT') ? ' | !! TG_TEST_CHAT TERISI: masuk ke ' + rkProp_('TG_TEST_CHAT') : ''));
   WIL_HARIAN.forEach(function(w){
     try{ kirimKomitmen_({ wil: w, ke: ke }); }catch(e){ Logger.log('Komitmen ' + w + ' GAGAL: ' + e.message); }
     try{ const m = kirimProgresInstalasi_({ wil: w, ke: ke }); Logger.log('Instalasi ' + w + ': ' + m.jumlah + ' LoP'); }catch(e){ Logger.log('Instalasi ' + w + ' GAGAL: ' + e.message); }
   });
 }
-function kirimKomitmenGrupEd(){ ['MEDAN', 'BINJAI'].forEach(function(w){ try{ kirimKomitmen_({ wil: w, ke: { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 } }); }catch(e){ Logger.log('Komitmen ' + w + ' GAGAL: ' + e.message); } }); }
+/** Nama lama: sekarang sama dengan kirimLaporanGrupEd (4 pesan), supaya tidak ada dua perintah yang hasilnya beda. */
+function kirimKomitmenGrupEd(){ kirimLaporanGrupEd(); }
 function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
@@ -1152,7 +1153,7 @@ function kirimRekapTes(){ ModRekap.ext.kirimTes(); }
 function kirimRekapKemarin(){ ModRekap.ext.kirimKemarin(); }
 function kirimRekapTesKemarin(){ ModRekap.ext.kirimTesKemarin(); }
 function kirimLaporanGrupEd(){ ModRekap.ext.laporanGrupEd(); }
-function kirimKomitmenGrupEd(){ ModRekap.ext.komitmenGrupEd(); }
+function kirimKomitmenGrupEd(){ ModRekap.ext.laporanGrupEd(); }
 function previewProgresInstalasi(){ ModRekap.ext.piPreview(); }
 function kirimProgresInstalasiGrupEd(){ ModRekap.ext.piKirim(); }
 function pasangTriggerRekap(){ ModRekap.ext.pasangTrigger(); }
