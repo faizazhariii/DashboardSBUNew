@@ -167,7 +167,7 @@ const DETAIL_DARI_BAWAH_ = ['PT3 FH'];
 function ringkasDetail_(src, teks, n){
   const t = String(teks || '').replace(/\s+/g, ' ').trim();
   if(t.length <= n) return t;
-  if(DETAIL_DARI_BAWAH_.indexOf(src) < 0) return t.slice(0, n);
+  if(DETAIL_DARI_BAWAH_.indexOf(src) < 0) return t.slice(0, n).replace(/\s+\S*$/, '') + ' …';   // potong di batas kata, tandai '…'
   let ekor = t.slice(-n);
   const sp = ekor.indexOf(' ');
   if(sp > 0 && sp < 25) ekor = ekor.slice(sp + 1);   // mulai di batas kata
@@ -178,10 +178,10 @@ function ringkasDetail_(src, teks, n){
 function norm0_(v){ return String(v == null ? '' : v); }
 function bandingkan_(lama, baru){
   const hasil = [];
-  const tambah = function(r, jenis, dari, ke, cat){ const o = { src: r.src, id: r.id, nama: r.nama, branch: r.branch, jenis: jenis, dari: dari || '', ke: ke || '', catatan: cat || '', dr: '', kr: '' }; hasil.push(o); return o; };
+  const tambah = function(r, jenis, dari, ke, cat){ const o = { key: r.key, src: r.src, id: r.id, nama: r.nama, branch: r.branch, jenis: jenis, dari: dari || '', ke: ke || '', catatan: cat || '', dr: '', kr: '' }; hasil.push(o); return o; };
   baru.forEach(function(r){
     const o = lama[r.key]; const o0 = o || {};
-    const awalBaru = ringkasDetail_(r.src, r.detail, 160);
+    const awalBaru = ringkasDetail_(r.src, r.detail, 400);
     if(!o){ tambah(r, 'BARU', '', strip_(r.status), awalBaru); return; }
     const jenisList = [];
     if(o.cat !== 'golive' && r.cat === 'golive') jenisList.push(['GOLIVE', strip_(o.status), strip_(r.status), '']);
@@ -306,7 +306,7 @@ function susunPesan_(perubahan, records, baseline, opsi){
   const upd = per('UPDATE');
   if(upd.length){
     t += judul('📝', 'UPDATE BARU', upd.length);
-    upd.slice(0, MAX_BARIS_PER_BAGIAN).forEach(function(p){ t += kartu_(p, ['<i>' + esc_(ringkasDetail_(p.src, p.catatan, 90)) + '</i>']); });
+    upd.slice(0, MAX_BARIS_PER_BAGIAN).forEach(function(p){ t += kartu_(p, ['<i>' + esc_(ringkasDetail_(p.src, p.catatan, 300)) + '</i>']); });
     t += lebih(upd);
   }
   t += bagian('🆕', 'LoP BARU', 'BARU', function(p){ return kartu_(p, [esc_(p.ke)]); });
@@ -329,17 +329,17 @@ function susunRealtime_(perubahan){
   const now = new Date();
   const jam = Utilities.formatDate(now, tz_(), 'HH.mm');
   const grup = {}, urut = [];
-  perubahan.forEach(function(p){ const k = p.src + '|' + p.id; if(!grup[k]){ grup[k] = []; urut.push(k); } grup[k].push(p); });
+  perubahan.forEach(function(p){ const k = p.key || (p.src + '|' + (p.id || p.nama)); if(!grup[k]){ grup[k] = []; urut.push(k); } grup[k].push(p); });
   let t = '🔔 <b>PERUBAHAN LoP</b>  ·  ' + jam + ' WIB\n<b>' + urut.length + ' LoP</b> baru berubah\n';
   urut.slice(0, MAX_LOP_REALTIME).forEach(function(k){
     const l = grup[k], p0 = l[0];
-    t += '\n' + GARIS_ + '\n<b>' + esc_(SRC_SINGKAT_[p0.src] || p0.src) + '</b> · <code>' + esc_(p0.id) + '</code>';
-    if(p0.branch) t += ' · ' + esc_(String(p0.branch).slice(0, 18));
-    t += '\n' + esc_(String(p0.nama || '').replace(/\s+/g, ' ').slice(0, 60)) + '\n';
+    t += '\n' + GARIS_ + '\n<b>' + esc_(SRC_SINGKAT_[p0.src] || p0.src) + '</b> · <b>' + esc_(p0.id || '(ID kosong)') + '</b>';
+    if(p0.branch) t += ' · ' + esc_(String(p0.branch).slice(0, 24));
+    t += '\n' + esc_(String(p0.nama || '').replace(/\s+/g, ' ').slice(0, 80)) + '\n';
     l.forEach(function(p){
       const ic = IKON_JENIS_[p.jenis] || '•', nm = NAMA_JENIS_[p.jenis] || p.jenis;
       if(p.jenis === 'KOMIT') t += '\n' + ic + ' <b>' + nm + '</b>\n    ' + esc_(p.dari) + ' → <b>' + esc_(p.ke) + '</b>  <i>(' + esc_(p.catatan) + ')</i>\n';
-      else if(p.jenis === 'UPDATE') t += '\n' + ic + ' <b>' + nm + '</b>\n    <i>' + esc_(ringkasDetail_(p.src, p.catatan, 110)) + '</i>\n';
+      else if(p.jenis === 'UPDATE') t += '\n' + ic + ' <b>' + nm + '</b>\n    <i>' + esc_(ringkasDetail_(p.src, p.catatan, 400)) + '</i>\n';
       else if(p.jenis === 'BARU') t += '\n' + ic + ' <b>' + nm + '</b>\n    ' + esc_(p.ke) + '\n';
       else t += '\n' + ic + ' <b>' + nm + '</b>\n    ' + esc_(p.dari) + ' → <b>' + esc_(p.ke) + '</b>\n';
     });
