@@ -980,6 +980,7 @@ function pasangTrigger(){
 
 /* ================= LAPORAN: KOMITMEN GOLIVE PT3 BULAN INI (LoP & port per tahap) ================= */
 const KM_SUMBER = [ { k: 'TA', gid: 1041674095 } ];   // FH dinonaktifkan dulu; aktifkan lagi dengan menambah { k: 'FH', gid: 745436831 }
+const KM_PROGRES = false;   // true = progres kabel/tiang/ODP ikut di tahap Instalasi laporan komitmen; false = laporan progres Instalasi dikirim TERPISAH
 const KM_WIL = 'MEDAN';   // filter district laporan komitmen; kosongkan ('') untuk semua district
 const BLN_INDO_ = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const BLN_KEY_ = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
@@ -1018,7 +1019,7 @@ function kmHitung_(wil){
 function kmNama_(n, id){ const t = String(n || '').replace(/^(MDN|ACH|BNA|BJI|RAP|PMS|PSP)\s+(JPP\s+)?PT[34][\s\-]+/i, '').trim(); return rkPotong_(t || id, 42); }
 function kmSusun_(wil){
   const d = kmHitung_(wil), keys = Object.keys(d.agg).sort(function(a, b){ return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
-  const tot = { lop: 0, port: 0 }, w = new Date(), GARIS = '━━━━━━━━━━━━━━━━', adaProgres = keys.some(function(k){ return parseInt(k, 10) === 5 || parseInt(k, 10) === 6; });
+  const tot = { lop: 0, port: 0 }, w = new Date(), GARIS = '━━━━━━━━━━━━━━━━', adaProgres = KM_PROGRES && keys.some(function(k){ return parseInt(k, 10) === 5 || parseInt(k, 10) === 6; });
   const lg = adaProgres ? rkBacaLog_('SEMUA') : null, pl = adaProgres ? rkPlan_() : null;
   const blok = function(k){   // satu tahap: judul + subtotal, lalu tiap LoP (nama, id, port)
     const a = d.agg[k], n = parseInt(k, 10), lop = a.ta[0] + a.fh[0], port = a.ta[1] + a.fh[1], nm = String(k).replace(/^\d+\.\s*/, '').toUpperCase();
