@@ -266,7 +266,7 @@ async function loadKmlBoq(){
     const gi = (row,n)=>{ const i = idx[norm(n)]; return i===undefined ? '' : ((row[i]||'')+'').trim(); };
     data.slice(hi+1).forEach(row=>{
       const id = gi(row,'ID-IHLD'); if(!id) return;
-      map[id] = { kml: gi(row,'KML LINK') || gi(row,'KML'), boq: gi(row,'BOQ') };
+      map[id] = { kml: gi(row,'KML LINK') || gi(row,'KML'), boq: gi(row,'TOTAL BOQ (Rp)') };
     });
   }catch(e){ /* KML/BOQ opsional: kalau gagal, field ini cuma tidak tampil */ }
   return map;
