@@ -112,11 +112,11 @@
   .tools select{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;padding:5px 8px;}
   .item{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ogp);border-radius:14px;padding:12px;margin-bottom:9px;cursor:pointer;box-shadow:var(--shadow);}
   .item:active{background:var(--panel2);}
-  .item.golive{border-left-color:var(--ok);} .item.drop{border-left-color:var(--drop);}
+  .item.golive{border-left-color:var(--ok);} .item.drop{border-left-color:var(--drop);} .item.hold{border-left-color:var(--warn);}
   .item .t{font-weight:700;font-size:14px;line-height:1.3;} .item .s{font-size:12px;color:var(--faint);margin-top:3px;}
   .item .b{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;}
   .tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--ogpbg);color:var(--ogp);}
-  .tag.golive{background:var(--okbg);color:var(--ok);} .tag.drop{background:var(--dropbg);color:var(--drop);} .tag.src{background:var(--navy2);color:#fff;} .tag.n{background:var(--panel2);color:var(--dim);border:1px solid var(--line);} .tag.late{background:var(--dropbg);color:var(--drop);} .tag.stale{background:var(--warnbg);color:var(--warn);}
+  .tag.golive{background:var(--okbg);color:var(--ok);} .tag.drop{background:var(--dropbg);color:var(--drop);} .tag.hold{background:var(--warnbg);color:var(--warn);} .tag.src{background:var(--navy2);color:#fff;} .tag.n{background:var(--panel2);color:var(--dim);border:1px solid var(--line);} .tag.late{background:var(--dropbg);color:var(--drop);} .tag.stale{background:var(--warnbg);color:var(--warn);}
   .more{display:block;width:100%;padding:12px;border:1px dashed var(--faint);background:transparent;border-radius:12px;color:var(--ogp);font-weight:600;font-size:13.5px;cursor:pointer;margin:6px 0 10px;}
   /* nav */
   nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -4px 16px rgba(11,31,58,.1);}
@@ -172,7 +172,7 @@
         <div class="chips" id="chipsCat"></div>
         <div class="chips" id="chipsQ"></div>
       </div>
-      <div class="tools"><span id="cnt"></span><select id="sortSel"><option value="">Urut: Default</option><option value="komit">Komitmen terdekat</option><option value="stale">Paling lama tanpa update</option><option value="nama">Nama A–Z</option></select></div>
+      <div class="tools"><span id="cnt"></span><div style="display:flex;gap:6px"><select id="pfSel"><option value="">Progres: Semua</option></select><select id="sortSel"><option value="">Urut: Default</option><option value="komit">Komitmen terdekat</option><option value="stale">Paling lama tanpa update</option><option value="nama">Nama A–Z</option></select></div></div>
       <div id="list"></div>
     </section>
   </main>
@@ -232,11 +232,11 @@ const SOURCES = [
   { key:'HEM', urls:[PUB+'?gid=277538737&single=true&output=csv', PUB+'?output=csv'], req:'IHLD',
     f:{ id:'IHLD', nama:'NAMA LOP', branch:'DISTRICT', sto:'STO', status:'Progress Lapangan', komit:'Komitmen Golive', detail:'Detail Progres' },
     extra:[['Witel','WITEL'],['Tgl Submit NDE','Tanggal submit order nde'],['Catatan','CATATAN']],
-    cat:(g)=>{ const s = strip(g('Progress Lapangan')).toUpperCase(); if(['GOLIVE','UJI TERIMA','ON AIR'].includes(s)) return 'golive'; if(['DROP','PROPOSED DROP','APPROVED DROP'].includes(s)) return 'drop'; return 'ogp'; } },
+    cat:(g)=>{ const s = strip(g('Progress Lapangan')).toUpperCase(); if(['GOLIVE','UJI TERIMA','ON AIR'].includes(s)) return 'golive'; if(['DROP','PROPOSED DROP','APPROVED DROP'].includes(s)) return 'drop'; if(['PT1','HOLD'].includes(s)) return 'hold'; return 'ogp'; } },
   { key:'OLO', urls:[PUB+'?gid=1782023053&single=true&output=csv'], req:'IHLD',
     f:{ id:'IHLD', nama:'NAMA PROYEK', branch:'DISTRICT', sto:'STO', status:'Progress Lapangan', komit:'Komitmen Golive', detail:'Detail Progres' },
     extra:[['No Order','NO ORDER'],['Service','SERVICE'],['BW','BW'],['Catatan','CATATAN']], search:['NO ORDER'],
-    cat:(g)=>{ const s = strip(g('Progress Lapangan')).toUpperCase(); if(['GOLIVE','UJI TERIMA','ON AIR'].includes(s)) return 'golive'; if(['DROP','PROPOSED DROP','APPROVED DROP'].includes(s)) return 'drop'; return 'ogp'; } },
+    cat:(g)=>{ const s = strip(g('Progress Lapangan')).toUpperCase(); if(['GOLIVE','UJI TERIMA','ON AIR'].includes(s)) return 'golive'; if(['DROP','PROPOSED DROP','APPROVED DROP'].includes(s)) return 'drop'; if(['PT1','HOLD'].includes(s)) return 'hold'; return 'ogp'; } },
   { key:'MBB', urls:[gviz(264409897), exp(264409897)], req:'SITE ID',
     f:{ id:'SITE ID', nama:'SITE NAME', branch:'DISTRICT', sto:'STO', status:'MILESTONE FO', komit:'TARGET DATE', detail:'DETIL PROGRESS' },
     extra:[['Site ID','SITE ID'],['Tematik','TEMATIK'],['Sub Milestone','SUB MILESTONE'],['Mitra','MITRA'],['Catatan','CATATAN']], search:['SITE ID'],
@@ -246,7 +246,7 @@ const SOURCES = [
     extra:[['Batch','BATCH'],['Nilai Plan','NILAI PLAN'],['Nilai Realisasi','NILAI REALISASI'],['Subcon TA','SUBCON TA'],['Tim Waspang','Tim Waspang']],
     cat:(g)=>{ const s = strip(g('STATUS PROGRES')).toUpperCase(); if(s==='CLOSED') return 'golive'; if(s==='DROP') return 'drop'; return 'ogp'; } }
 ];
-const CATLBL = { golive:'OA / Golive', ogp:'OGP', drop:'Drop' };
+const CATLBL = { golive:'OA / Golive', ogp:'OGP', drop:'Drop', hold:'Hold' };
 const norm = (s)=> (s||'').toString().replace(/\s+/g,' ').trim().toUpperCase();
 const KMLBOQ_GID = 711597840; // sheet terpisah: lookup KML/BOQ by ID-IHLD
 
@@ -366,10 +366,10 @@ function copyText(txt, msg){
     try{ document.execCommand('copy'); toast(msg); }catch(e){} ta.remove();
   });
 }
-const state = { src:'', cat:'', q:'', quick:'', sort:'', limit:30 };
+const state = { src:'', cat:'', q:'', quick:'', sort:'', pf:'', limit:30 };
 const allRecs = ()=>{ let a = []; SOURCES.forEach(s=> a = a.concat(DATA[s.key]||[])); return a; };
 const cnt = (arr,k)=> arr.filter(r=> r.cat === k).length;
-function goCek(patch){ Object.assign(state, {src:'',cat:'',q:'',quick:'',sort:'',limit:30}, patch||{}); document.getElementById('q').value = state.q; document.getElementById('sortSel').value = state.sort; show('cek'); renderCek(); haptic(); }
+function goCek(patch){ Object.assign(state, {src:'',cat:'',q:'',quick:'',sort:'',pf:'',limit:30}, patch||{}); document.getElementById('q').value = state.q; document.getElementById('sortSel').value = state.sort; show('cek'); renderCek(); haptic(); }
 
 /* ---------- Ringkasan ---------- */
 function donut(segs, size, sw, center){
@@ -525,11 +525,15 @@ function quickPass(r){
 let FILTERED = [];
 function renderCek(){
   chipRow('chipsSrc', [['','Semua']].concat(SOURCES.map(s=>[s.key,s.key])), state.src, v=>{ state.src = v; state.limit = 30; renderCek(); });
-  chipRow('chipsCat', [['','Semua Status'],['golive','✅ OA / Golive'],['ogp','🔵 OGP'],['drop','🔴 Drop']], state.cat, v=>{ state.cat = v; state.limit = 30; renderCek(); });
+  chipRow('chipsCat', [['','Semua Status'],['golive','✅ OA / Golive'],['ogp','🔵 OGP'],['hold','⏸ Hold'],['drop','🔴 Drop']], state.cat, v=>{ state.cat = v; state.limit = 30; renderCek(); });
   chipRow('chipsQ', QUICK, state.quick, v=>{ state.quick = v; state.limit = 30; renderCek(); }, 'q');
   const q = state.q.trim().toLowerCase();
   let pool = []; SOURCES.forEach(s=>{ if(!state.src || state.src === s.key) pool = pool.concat(DATA[s.key]||[]); });
-  FILTERED = pool.filter(r=> (!state.cat || r.cat === state.cat) && quickPass(r) && (!q || r.hay.includes(q)));
+  const pfVals = [...new Set(pool.map(r=> r.status))].sort((a,b)=> a.localeCompare(b,'id'));
+  const pfSel = document.getElementById('pfSel');
+  pfSel.innerHTML = '<option value="">Progres: Semua</option>' + pfVals.map(s=> `<option value="${esc(s)}"${s===state.pf?' selected':''}>${esc(s)}</option>`).join('');
+  pfSel.onchange = (e)=>{ state.pf = e.target.value; state.limit = 30; renderCek(); };
+  FILTERED = pool.filter(r=> (!state.cat || r.cat === state.cat) && quickPass(r) && (!state.pf || r.status === state.pf) && (!q || r.hay.includes(q)));
   if(state.sort === 'komit') FILTERED.sort((a,b)=> (a.kd ? a.kd.getTime() : 9e15) - (b.kd ? b.kd.getTime() : 9e15));
   else if(state.sort === 'stale') FILTERED.sort((a,b)=> b.age - a.age);
   else if(state.sort === 'nama') FILTERED.sort((a,b)=> a.nama.localeCompare(b.nama,'id'));
