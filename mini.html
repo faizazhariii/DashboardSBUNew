@@ -64,6 +64,11 @@
   .lg{display:flex;align-items:center;gap:8px;padding:7px 4px;font-size:12.5px;cursor:pointer;border-radius:8px;} .lg:active{background:var(--panel2);}
   .lg i{width:10px;height:10px;border-radius:3px;flex:0 0 auto;} .lg span{flex:1;color:var(--dim);} .lg b{font-family:'Space Grotesk';font-size:14px;}
   .kfoot{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--faint);text-align:center;} .kfoot b{color:var(--text);}
+  table.rekap{width:100%;border-collapse:collapse;font-size:12.5px;}
+  table.rekap th,table.rekap td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);}
+  table.rekap th:first-child,table.rekap td:first-child{text-align:left;}
+  table.rekap th{color:var(--faint);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;}
+  table.rekap tfoot td{font-weight:700;border-bottom:none;}
   .minis{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:12px;}
   .mini{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 6px 9px;text-align:center;cursor:pointer;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;}
   .mini:active{background:var(--panel2);} .mini .dn .c b{font-size:15px;} .mini .mn{font-weight:700;font-size:12.5px;margin-top:7px;} .mini .ms{font-size:10.5px;color:var(--faint);margin-top:1px;}
@@ -171,8 +176,9 @@
         <div class="chips" id="chipsSrc"></div>
         <div class="chips" id="chipsCat"></div>
         <div class="chips" id="chipsQ"></div>
+        <div class="chips" id="chipsPf"></div>
       </div>
-      <div class="tools"><span id="cnt"></span><div style="display:flex;gap:6px"><select id="pfSel"><option value="">Progres: Semua</option></select><select id="sortSel"><option value="">Urut: Default</option><option value="komit">Komitmen terdekat</option><option value="stale">Paling lama tanpa update</option><option value="nama">Nama A–Z</option></select></div></div>
+      <div class="tools"><span id="cnt"></span><select id="sortSel"><option value="">Urut: Default</option><option value="komit">Komitmen terdekat</option><option value="stale">Paling lama tanpa update</option><option value="nama">Nama A–Z</option></select></div>
       <div id="list"></div>
     </section>
   </main>
@@ -221,11 +227,11 @@ const isDropNum = (l)=> /^\s*0\b/.test(l||'');
 
 /* ---------- Konfigurasi tiap sumber ---------- */
 const SOURCES = [
-  { key:'PT3 TA', urls:[gviz(1041674095), exp(1041674095)], req:'ID-IHLD',
+  { key:'PT3 TA', urls:[gviz(1041674095), exp(1041674095)], req:'ID-IHLD', portField:'PORT PLAN',
     f:{ id:'ID-IHLD', nama:'NAMA LOP', branch:'BRANCH FMC', sto:'STO', status:'Status', komit:'KOMITMEN GOLIVE', detail:'DETAIL STATUS' },
     extra:[['Mitra','MITRA'],['Port Plan','PORT PLAN'],['Prioritas Tsel','PRIORITAS 1 BY TSEL'],['Status Golive','STATUS GOLIVE']],
     cat:(g)=>{ const st = g('Status'); if(isDropNum(st)) return 'drop'; if(strip(st).toUpperCase()==='UJI TERIMA' || g('STATUS GOLIVE').toUpperCase()==='GOLIVE') return 'golive'; return 'ogp'; } },
-  { key:'PT3 FH', urls:[gviz(745436831), exp(745436831)], req:'ID-IHLD',
+  { key:'PT3 FH', urls:[gviz(745436831), exp(745436831)], req:'ID-IHLD', portField:'PORT PLAN',
     f:{ id:'ID-IHLD', nama:'NAMA LOP', branch:'BRANCH FMC', sto:'STO', status:'Status', komit:'KOMITMEN GOLIVE', detail:'DETAIL STATUS' },
     extra:[['Mitra','MITRA'],['Port Plan','PORT PLAN'],['Prioritas Tsel','PRIORITAS 1 BY TSEL']],
     cat:(g)=>{ const st = g('Status'); if(isDropNum(st)) return 'drop'; const s = strip(st).toUpperCase(); if(s==='GOLIVE'||s==='UJI TERIMA'||s==='REKON') return 'golive'; return 'ogp'; } },
@@ -302,6 +308,7 @@ function build(src, text){
     };
     const kb = KMLBOQ[rec.id];
     if(kb){ if(kb.kml) rec.extra.push(['KML', kb.kml]); if(kb.boq) rec.extra.push(['BOQ', kb.boq]); }
+    rec.port = src.portField ? numVal(g(src.portField)) : null;
     rec.hay = [rec.id, rec.nama, rec.sto, rec.branch, rec.status].concat((src.search||[]).map(g)).join(' ').toLowerCase();
     out.push(rec);
   });
@@ -330,6 +337,10 @@ const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus
 const STALE_DAYS = 25;
 const esc = (t)=> (t==null?'':String(t)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const isUrl = (v)=> /^https?:\/\//i.test((v||'').trim());
+const numVal = (v)=> parseFloat((v||'').toString().replace(/[^\d.-]/g,'')) || 0;
+const PROG_ORDER = ['AANWIJZING','DONE AANWIJZING','MATDEL','INSTALASI','FINISH INSTALASI','GOLIVE','UJI TERIMA','REKON'];
+function progSort(a,b){ const ia=PROG_ORDER.indexOf((a||'').toUpperCase()), ib=PROG_ORDER.indexOf((b||'').toUpperCase());
+  if(ia<0 && ib<0) return (a||'').localeCompare(b||'','id'); if(ia<0) return 1; if(ib<0) return -1; return ia-ib; }
 const today0 = ()=>{ const d = new Date(); d.setHours(0,0,0,0); return d; };
 const SRC_ICON = { 'PT3 TA':'📡','PT3 FH':'🧵','HEM':'🏠','OLO':'🏢','MBB':'📶','QE':'🏗️' };
 function lastUpdate(text){
@@ -366,10 +377,10 @@ function copyText(txt, msg){
     try{ document.execCommand('copy'); toast(msg); }catch(e){} ta.remove();
   });
 }
-const state = { src:'', cat:'', q:'', quick:'', sort:'', pf:'', limit:30 };
+const state = { src:'', cat:'', q:'', quick:'', sort:'', pf:[], limit:30 };
 const allRecs = ()=>{ let a = []; SOURCES.forEach(s=> a = a.concat(DATA[s.key]||[])); return a; };
 const cnt = (arr,k)=> arr.filter(r=> r.cat === k).length;
-function goCek(patch){ Object.assign(state, {src:'',cat:'',q:'',quick:'',sort:'',pf:'',limit:30}, patch||{}); document.getElementById('q').value = state.q; document.getElementById('sortSel').value = state.sort; show('cek'); renderCek(); haptic(); }
+function goCek(patch){ Object.assign(state, {src:'',cat:'',q:'',quick:'',sort:'',pf:[],limit:30}, patch||{}); document.getElementById('q').value = state.q; document.getElementById('sortSel').value = state.sort; show('cek'); renderCek(); haptic(); }
 
 /* ---------- Ringkasan ---------- */
 function donut(segs, size, sw, center){
@@ -459,6 +470,24 @@ function renderSum(){
       <div class="pc">${sg}<small>Golive</small></div></div>
       <div class="legend"><span class="pill ok" data-src="${s.key}" data-cat="golive">OA <b>${sg}</b></span><span class="pill og" data-src="${s.key}" data-cat="ogp">OGP <b>${so}</b></span><span class="pill dr" data-src="${s.key}" data-cat="drop">Drop <b>${sd}</b></span>${lt ? `<span class="pill wr" data-src="${s.key}" data-quick="late">⚠ Terlewat <b>${lt}</b></span>` : ''}</div></div>`;
   });
+
+  /* ===== Rekap Progres: berkomitmen vs tidak, per sumber ===== */
+  h += `<div class="sec">Rekap Progres per Sumber <small>${SOURCES.some(s=>s.portField)?'port / jumlah LoP':'jumlah LoP'}</small></div>`;
+  SOURCES.forEach(s=>{
+    const arr = DATA[s.key]||[]; if(!arr.length) return;
+    const statuses = [...new Set(arr.map(r=> r.status))].sort(progSort);
+    const val = (list)=> s.portField ? list.reduce((a,r)=> a + (r.port||0), 0) : list.length;
+    let rows = '', totC = 0, totN = 0;
+    statuses.forEach(st=>{
+      const recs = arr.filter(r=> r.status === st);
+      const c = val(recs.filter(r=> r.komit)), n = val(recs.filter(r=> !r.komit));
+      totC += c; totN += n;
+      rows += `<tr><td>${esc(st)}</td><td>${fmt(c)}</td><td>${fmt(n)}</td></tr>`;
+    });
+    h += `<div class="card"><div class="nm" style="font-weight:700;margin-bottom:8px">${SRC_ICON[s.key]||'📋'} ${s.key}${s.portField?' <small style=\"color:var(--faint);font-weight:500\">(port)</small>':''}</div>
+      <table class="rekap"><thead><tr><th>Progres Lapangan</th><th>Berkomitmen</th><th>Tidak Berkomitmen</th></tr></thead>
+      <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${fmt(totC)}</td><td>${fmt(totN)}</td></tr></tfoot></table></div>`;
+  });
   const el = document.getElementById('vSum'); el.innerHTML = h;
   el.querySelectorAll('[data-go]').forEach(x=> x.onclick = ()=> goCek({cat:x.dataset.go}));
   el.querySelectorAll('.pill').forEach(x=> x.onclick = (e)=>{ e.stopPropagation(); goCek({src:x.dataset.src, cat:x.dataset.cat||'', quick:x.dataset.quick||''}); });
@@ -529,11 +558,11 @@ function renderCek(){
   chipRow('chipsQ', QUICK, state.quick, v=>{ state.quick = v; state.limit = 30; renderCek(); }, 'q');
   const q = state.q.trim().toLowerCase();
   let pool = []; SOURCES.forEach(s=>{ if(!state.src || state.src === s.key) pool = pool.concat(DATA[s.key]||[]); });
-  const pfVals = [...new Set(pool.map(r=> r.status))].sort((a,b)=> a.localeCompare(b,'id'));
-  const pfSel = document.getElementById('pfSel');
-  pfSel.innerHTML = '<option value="">Progres: Semua</option>' + pfVals.map(s=> `<option value="${esc(s)}"${s===state.pf?' selected':''}>${esc(s)}</option>`).join('');
-  pfSel.onchange = (e)=>{ state.pf = e.target.value; state.limit = 30; renderCek(); };
-  FILTERED = pool.filter(r=> (!state.cat || r.cat === state.cat) && quickPass(r) && (!state.pf || r.status === state.pf) && (!q || r.hay.includes(q)));
+  const pfVals = [...new Set(pool.map(r=> r.status))].sort(progSort);
+  const pfEl = document.getElementById('chipsPf');
+  pfEl.innerHTML = pfVals.map(st=> `<button type="button" class="chip${state.pf.includes(st)?' on':''}" data-v="${esc(st)}">${esc(st)}</button>`).join('');
+  pfEl.querySelectorAll('.chip').forEach(b=> b.onclick = ()=>{ const v = b.dataset.v, i = state.pf.indexOf(v); if(i>-1) state.pf.splice(i,1); else state.pf.push(v); state.limit = 30; renderCek(); haptic(); });
+  FILTERED = pool.filter(r=> (!state.cat || r.cat === state.cat) && quickPass(r) && (!state.pf.length || state.pf.includes(r.status)) && (!q || r.hay.includes(q)));
   if(state.sort === 'komit') FILTERED.sort((a,b)=> (a.kd ? a.kd.getTime() : 9e15) - (b.kd ? b.kd.getTime() : 9e15));
   else if(state.sort === 'stale') FILTERED.sort((a,b)=> b.age - a.age);
   else if(state.sort === 'nama') FILTERED.sort((a,b)=> a.nama.localeCompare(b.nama,'id'));
