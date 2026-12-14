@@ -436,6 +436,14 @@ function kirimKomitmen_(opsi){
   rkKirim_(tujuan.chat, tujuan.thread, m.teks); Logger.log('Komitmen PT3 terkirim ke ' + tujuan.chat + (tujuan.thread ? '#' + tujuan.thread : '')); return m;
 }
 /** Komitmen PT3 TA Medan + Binjai ke grup ED (CHAT_REKAP, topik General); rekap volume TIDAK ikut. */
+/** SATU perintah ke grup ED: per district (Medan, Binjai) komitmen, lalu REKAP UPDATE PROGRESS semua LoP Instalasi. */
+function kirimLaporanGrupEd(){
+  const ke = { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 };
+  WIL_HARIAN.forEach(function(w){
+    try{ kirimKomitmen_({ wil: w, ke: ke }); }catch(e){ Logger.log('Komitmen ' + w + ' GAGAL: ' + e.message); }
+    try{ const m = kirimProgresInstalasi_({ wil: w, ke: ke }); Logger.log('Instalasi ' + w + ': ' + m.jumlah + ' LoP'); }catch(e){ Logger.log('Instalasi ' + w + ' GAGAL: ' + e.message); }
+  });
+}
 function kirimKomitmenGrupEd(){ ['MEDAN', 'BINJAI'].forEach(function(w){ try{ kirimKomitmen_({ wil: w, ke: { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 } }); }catch(e){ Logger.log('Komitmen ' + w + ' GAGAL: ' + e.message); } }); }
 function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
@@ -482,4 +490,4 @@ function previewProgresInstalasi(){ ['MEDAN', 'BINJAI'].forEach(function(w){ kir
 /** Progress instalasi Medan + Binjai ke grup ED (CHAT_REKAP). */
 function kirimProgresInstalasiGrupEd(){ ['MEDAN', 'BINJAI'].forEach(function(w){ try{ kirimProgresInstalasi_({ wil: w }); }catch(e){ Logger.log('Progress instalasi ' + w + ' GAGAL: ' + e.message); } }); }
 
-const ext_ = { piPreview: previewProgresInstalasi, piKirim: kirimProgresInstalasiGrupEd, cek: cekTelegram, komitmenGrupEd: kirimKomitmenGrupEd, hentikan: hentikanTrigger, kirimTerakhir: kirimTerakhir, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { laporanGrupEd: kirimLaporanGrupEd, piPreview: previewProgresInstalasi, piKirim: kirimProgresInstalasiGrupEd, cek: cekTelegram, komitmenGrupEd: kirimKomitmenGrupEd, hentikan: hentikanTrigger, kirimTerakhir: kirimTerakhir, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
