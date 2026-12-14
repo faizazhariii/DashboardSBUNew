@@ -395,7 +395,7 @@ function kmHitung_(wil){
   KM_SUMBER.forEach(function(src){
     const sh = sheets.filter(function(x){ return x.getSheetId() === src.gid; })[0]; if(!sh) throw new Error('Sheet ' + src.k + ' tidak ditemukan');
     const v = sh.getDataRange().getValues(), h = v[0].map(function(x){ return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); });
-    const ci = { id: h.indexOf('ID-IHLD'), st: h.indexOf('STATUS'), port: h.indexOf('PORT PLAN'), km: h.indexOf('KOMITMEN GOLIVE') }; const cw = wil ? h.indexOf('BRANCH FMC') : -1; if(wil && cw < 0) throw new Error('Kolom BRANCH FMC tidak ada di sheet ' + src.k);
+    const ci = { id: h.indexOf('ID-IHLD'), st: h.indexOf('STATUS'), port: h.indexOf('PORT PLAN'), km: h.indexOf('KOMITMEN GOLIVE') }; const cn = h.indexOf('NAMA LOP'); const cw = wil ? h.indexOf('BRANCH FMC') : -1; if(wil && cw < 0) throw new Error('Kolom BRANCH FMC tidak ada di sheet ' + src.k);
     Object.keys(ci).forEach(function(k){ if(ci[k] < 0) throw new Error('Kolom ' + k + ' tidak ada di sheet ' + src.k); });
     for(let i = 1; i < v.length; i++){
       const r = v[i]; if(!String(r[ci.id]).trim()) continue;
@@ -403,26 +403,30 @@ function kmHitung_(wil){
       const b = kmBulan_(r[ci.km]);
       if(!b){ const sn = parseInt(String(r[ci.st]), 10); if(sn >= 1 && sn <= 6){ const sk = String(r[ci.st]).trim(), q = tanpa[sk] = tanpa[sk] || [0, 0]; q[0]++; q[1] += Number(String(r[ci.port]).replace(/[^\d]/g, '')) || 0; } continue; }
       if( b.m !== bln || (b.y && b.y !== thn)) continue;
-      const st = String(r[ci.st]).trim() || '(tanpa status)', a = agg[st] = agg[st] || { ta: [0, 0], fh: [0, 0] };
+      const st = String(r[ci.st]).trim() || '(tanpa status)', a = agg[st] = agg[st] || { ta: [0, 0], fh: [0, 0], items: [] };
       const p = Number(String(r[ci.port]).replace(/[^\d]/g, '')) || 0, t = a[src.k.toLowerCase()]; t[0]++; t[1] += p;
+      a.items.push({ id: String(r[ci.id]).trim(), nama: cn >= 0 ? String(r[cn]).trim() : '', port: p, gl: rkKomitTxt_(r[ci.km]) });
     }
   });
   return { bln: bln, thn: thn, agg: agg, tanpa: tanpa };
 }
 function kmSusun_(wil){
   const d = kmHitung_(wil), keys = Object.keys(d.agg).sort(function(a, b){ return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
-  const tot = { lop: 0, port: 0, ta: [0, 0], fh: [0, 0] }; let golive = [0, 0], drop = [0, 0], jalan = [0, 0];
-  const baris = keys.map(function(k){
+  const tot = { lop: 0, port: 0 }, w = new Date();
+  const blok = function(k){   // satu tahap: judul + subtotal, lalu daftar LoP dengan port & komitmen
     const a = d.agg[k], lop = a.ta[0] + a.fh[0], port = a.ta[1] + a.fh[1];
-    tot.lop += lop; tot.port += port; tot.ta[0] += a.ta[0]; tot.ta[1] += a.ta[1]; tot.fh[0] += a.fh[0]; tot.fh[1] += a.fh[1];
-    const n = parseInt(k, 10);
-    if(n === 0) { drop = [lop, port]; } else if(n >= 7){ golive[0] += lop; golive[1] += port; } else { jalan[0] += lop; jalan[1] += port; }
-    return kmJudulTahap_(k).slice(0, 20).padEnd(21) + String(lop).padStart(4) + kmRibu_(port).padStart(9);
-  });
-  const w = new Date();
-  let t = '<b>KOMITMEN GOLIVE PT3 TA' + (wil ? ' · ' + wil : '') + ' · ' + BLN_INDO_[d.bln - 1].toUpperCase() + ' ' + d.thn + '</b>\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\nPT3 TA' + (wil ? ' · district ' + wil : '') + ' · port = PORT PLAN\n\n';
-  t += '<pre>' + 'Tahap'.padEnd(21) + '  LoP     Port\n' + baris.join('\n') + '\n' + 'TOTAL'.padEnd(21) + String(tot.lop).padStart(4) + kmRibu_(tot.port).padStart(9) + '</pre>\n\n';
-  if(drop[0]) t += '\n<i>Drop masih berkomitmen: ' + drop[0] + ' LoP · ' + kmRibu_(drop[1]) + ' port (komitmen lama, cek ulang)</i>';
+    let x = '<b>' + rkEsc_(kmJudulTahap_(k)) + '</b> · ' + lop + ' LoP · ' + kmRibu_(port) + ' port';
+    a.items.sort(function(p, q){ return q.port - p.port || String(p.nama).localeCompare(String(q.nama)); }).forEach(function(o){
+      x += '\n• ' + rkEsc_(rkPotong_(o.nama || o.id, 48)) + ' <code>' + rkEsc_(o.id) + '</code> · ' + o.port + ' port' + (o.gl ? ' · GL ' + rkEsc_(o.gl) : '');
+    });
+    return x;
+  };
+  const utama = keys.filter(function(k){ return parseInt(k, 10) !== 0; }), drop = keys.filter(function(k){ return parseInt(k, 10) === 0; });
+  utama.concat(drop).forEach(function(k){ const a = d.agg[k]; if(parseInt(k, 10) !== 0){ tot.lop += a.ta[0] + a.fh[0]; tot.port += a.ta[1] + a.fh[1]; } });
+  let t = '<b>KOMITMEN GOLIVE PT3 TA' + (wil ? ' · ' + wil : '') + ' · ' + BLN_INDO_[d.bln - 1].toUpperCase() + ' ' + d.thn + '</b>\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\nPT3 TA' + (wil ? ' · district ' + wil : '') + ' · port = PORT PLAN · GL = komitmen golive';
+  utama.forEach(function(k){ t += '\n\n' + blok(k); });
+  t += '\n\n<b>TOTAL (di luar Drop): ' + tot.lop + ' LoP · ' + kmRibu_(tot.port) + ' port</b>';
+  drop.forEach(function(k){ t += '\n\n<i>Drop masih berkomitmen (komitmen lama, cek ulang)</i>\n' + blok(k); });
   return { teks: t.replace(/\s+$/, ''), tot: tot };
 }
 function kirimKomitmen_(opsi){
