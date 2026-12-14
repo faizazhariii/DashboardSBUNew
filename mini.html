@@ -129,13 +129,17 @@
   .sheet.on,.sheet-bg.on{display:flex;} .sheet-bg.on{display:block;}
   .grab{width:40px;height:4px;border-radius:3px;background:var(--line);margin:8px auto 0;}
   .sh-h{padding:10px 16px 10px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start;justify-content:space-between;}
-  .sh-h .t{font-weight:700;font-size:15.5px;line-height:1.3;} .sh-h .st{margin-top:7px;display:flex;gap:6px;flex-wrap:wrap;}
+  .sh-h .t{font-weight:700;font-size:15.5px;line-height:1.3;cursor:pointer;} .sh-h .t:active{opacity:.6;} .sh-h .st{margin-top:7px;display:flex;gap:6px;flex-wrap:wrap;}
   .sh-h .x{border:none;background:var(--panel2);color:var(--text);border-radius:50%;width:32px;height:32px;font-size:15px;cursor:pointer;flex:0 0 auto;}
   .sh-b{padding:12px 16px calc(18px + env(safe-area-inset-bottom));overflow-y:auto;}
   .acts{display:flex;gap:8px;margin-bottom:12px;} .acts button{flex:1;font:inherit;font-weight:600;font-size:13px;padding:10px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;}
   .acts button.pri{background:var(--navy2);border-color:var(--navy2);color:#fff;}
   .kv{display:grid;grid-template-columns:110px 1fr;gap:7px 10px;font-size:13px;margin-bottom:12px;}
   .kv dt{color:var(--faint);font-weight:600;} .kv dd{margin:0;word-break:break-word;}
+  .kv dd.cp{cursor:pointer;border-radius:6px;padding:1px 4px;margin:-1px -4px;}
+  .kv dd.cp:active{background:var(--panel2);}
+  .kv dd a{color:var(--ogp);font-weight:600;text-decoration:none;}
+  .kv dd a:active{opacity:.6;}
   .tl{position:relative;margin:4px 0 4px 6px;padding-left:16px;border-left:2px solid var(--line);}
   .tl div{position:relative;font-size:13px;line-height:1.5;padding:0 0 11px;} .tl div:before{content:"";position:absolute;left:-22px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--ogp);border:2px solid var(--panel);}
   .tl div:first-child:before{background:var(--ok);}
@@ -244,10 +248,29 @@ const SOURCES = [
 ];
 const CATLBL = { golive:'OA / Golive', ogp:'OGP', drop:'Drop' };
 const norm = (s)=> (s||'').toString().replace(/\s+/g,' ').trim().toUpperCase();
+const KMLBOQ_GID = 711597840; // sheet terpisah: lookup KML/BOQ by ID-IHLD
 
 let DATA = {};   // key -> [records]
 let ERRS = {};
+let KMLBOQ = {}; // ID-IHLD -> {kml, boq}
 let loadedAt = null;
+
+async function loadKmlBoq(){
+  const map = {};
+  try{
+    const text = await fetchText([gviz(KMLBOQ_GID), exp(KMLBOQ_GID)]);
+    const data = Papa.parse(text, {skipEmptyLines:true}).data;
+    const hi = data.findIndex(r=> r.some(c=> norm(c) === 'ID-IHLD'));
+    if(hi < 0) return map;
+    const idx = {}; data[hi].forEach((h,i)=>{ if(!(norm(h) in idx)) idx[norm(h)] = i; });
+    const gi = (row,n)=>{ const i = idx[norm(n)]; return i===undefined ? '' : ((row[i]||'')+'').trim(); };
+    data.slice(hi+1).forEach(row=>{
+      const id = gi(row,'ID-IHLD'); if(!id) return;
+      map[id] = { kml: gi(row,'KML LINK') || gi(row,'KML'), boq: gi(row,'BOQ') };
+    });
+  }catch(e){ /* KML/BOQ opsional: kalau gagal, field ini cuma tidak tampil */ }
+  return map;
+}
 
 async function fetchText(urls){
   let last = null;
@@ -277,6 +300,8 @@ function build(src, text){
       status: strip(g(src.f.status)) || 'Tidak diketahui', komit: src.f.komit ? g(src.f.komit) : '', detail: g(src.f.detail),
       cat: src.cat(g), extra: src.extra.map(([l,c])=>[l, g(c)]).filter(x=>x[1])
     };
+    const kb = KMLBOQ[rec.id];
+    if(kb){ if(kb.kml) rec.extra.push(['KML', kb.kml]); if(kb.boq) rec.extra.push(['BOQ', kb.boq]); }
     rec.hay = [rec.id, rec.nama, rec.sto, rec.branch, rec.status].concat((src.search||[]).map(g)).join(' ').toLowerCase();
     out.push(rec);
   });
@@ -286,6 +311,7 @@ async function loadAll(){
   document.getElementById('btnRefresh').disabled = true; document.getElementById('btnRefresh').classList.add('spin');
   document.getElementById('stamp').textContent = 'Memuat data...';
   ERRS = {};
+  KMLBOQ = await loadKmlBoq();
   await Promise.all(SOURCES.map(async s=>{
     try{ DATA[s.key] = build(s, await fetchText(s.urls)); }
     catch(e){ ERRS[s.key] = e.message || String(e); if(!DATA[s.key]) DATA[s.key] = []; }
@@ -303,6 +329,7 @@ async function loadAll(){
 const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const STALE_DAYS = 25;
 const esc = (t)=> (t==null?'':String(t)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const isUrl = (v)=> /^https?:\/\//i.test((v||'').trim());
 const today0 = ()=>{ const d = new Date(); d.setHours(0,0,0,0); return d; };
 const SRC_ICON = { 'PT3 TA':'📡','PT3 FH':'🧵','HEM':'🏠','OLO':'🏢','MBB':'📶','QE':'🏗️' };
 function lastUpdate(text){
@@ -333,6 +360,12 @@ function enrich(){
 }
 function haptic(t){ try{ tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(t||'light'); }catch(e){} }
 function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(()=> t.classList.remove('on'), 1600); }
+function copyText(txt, msg){
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>{ toast(msg); haptic('medium'); }).catch(()=>{
+    const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast(msg); }catch(e){} ta.remove();
+  });
+}
 const state = { src:'', cat:'', q:'', quick:'', sort:'', limit:30 };
 const allRecs = ()=>{ let a = []; SOURCES.forEach(s=> a = a.concat(DATA[s.key]||[])); return a; };
 const cnt = (arr,k)=> arr.filter(r=> r.cat === k).length;
@@ -514,18 +547,25 @@ document.getElementById('sortSel').onchange = (e)=>{ state.sort = e.target.value
 
 /* ---------- Detail ---------- */
 function openSheet(r){
-  document.getElementById('shT').textContent = r.nama;
+  const shT = document.getElementById('shT');
+  shT.textContent = r.nama;
+  shT.title = 'Ketuk untuk salin nama';
+  shT.onclick = ()=> copyText(r.nama, 'Nama LoP disalin');
+
   document.getElementById('shS').innerHTML = `<span class="tag src">${r.src}</span><span class="tag ${r.cat}">${esc(r.status)}</span>${r.late?'<span class="tag late">⚠ Komit lewat</span>':''}${r.stale?`<span class="tag stale">${r.age} hari tanpa update</span>`:''}`;
   const rows = [['ID', r.id],['Branch / District', r.branch],['STO', r.sto],['Kategori', CATLBL[r.cat]],['Komitmen Golive', r.komit],['Update Terakhir', r.age >= 0 ? (r.age === 0 ? 'Hari ini' : r.age + ' hari lalu') : '']].concat(r.extra).filter(x=>x[1]);
   const lines = (r.detail||'').split(/\n+|\s{2,}|;\s+(?=\(?\d)/).map(s=>s.trim()).filter(Boolean);
   document.getElementById('shB').innerHTML =
     `<div class="acts"><button type="button" class="pri" id="cpId">📋 Salin ID</button><button type="button" id="cpAll">📝 Salin Ringkasan</button></div>` +
-    `<dl class="kv">${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` +
+    `<dl class="kv">${rows.map(([k,v])=>{
+      if(isUrl(v)) return `<dt>${esc(k)}</dt><dd><a href="${esc(v)}" target="_blank" rel="noopener">Buka ↗</a></dd>`;
+      return `<dt>${esc(k)}</dt><dd class="cp" data-v="${esc(v)}" data-l="${esc(k)}" title="Ketuk untuk salin">${esc(v)}</dd>`;
+    }).join('')}</dl>` +
     `<div class="sec" style="margin-top:4px">Riwayat Progres</div>` +
     (lines.length ? `<div class="tl">${lines.map(l=>`<div>${esc(l)}</div>`).join('')}</div>` : `<div class="empty" style="padding:14px">Belum ada detail progres.</div>`);
-  const copy = (txt, msg)=>{ (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>{ toast(msg); haptic('medium'); }).catch(()=>{ const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast(msg); }catch(e){} ta.remove(); }); };
-  document.getElementById('cpId').onclick = ()=> copy(r.id || r.nama, 'ID disalin');
-  document.getElementById('cpAll').onclick = ()=> copy(`${r.src} | ${r.id} | ${r.nama}\n${r.branch} · ${r.sto}\nStatus: ${r.status}${r.komit ? '\nKomitmen: ' + r.komit : ''}\n${r.detail || ''}`, 'Ringkasan disalin');
+  document.getElementById('cpId').onclick = ()=> copyText(r.id || r.nama, 'ID disalin');
+  document.getElementById('cpAll').onclick = ()=> copyText(`${r.src} | ${r.id} | ${r.nama}\n${r.branch} · ${r.sto}\nStatus: ${r.status}${r.komit ? '\nKomitmen: ' + r.komit : ''}\n${r.detail || ''}`, 'Ringkasan disalin');
+  document.querySelectorAll('#shB .kv dd.cp').forEach(dd=> dd.onclick = ()=> copyText(dd.dataset.v, dd.dataset.l + ' disalin'));
   document.getElementById('bg').classList.add('on'); document.getElementById('sheet').classList.add('on'); haptic();
 }
 function closeSheet(){ document.getElementById('bg').classList.remove('on'); document.getElementById('sheet').classList.remove('on'); }
