@@ -362,6 +362,11 @@ function izinkanTelegram(){
   const j = JSON.parse(res.getContentText() || '{}');
   Logger.log(j.ok ? 'Token OK, bot: @' + j.result.username : 'Token ditolak Telegram: ' + (j.description || res.getResponseCode()));
 }
+/** Matikan trigger rekap harian (jam 17.00). Pasang lagi nanti dengan pasangTriggerRekap. */
+function hentikanTrigger(){
+  let n = 0; ScriptApp.getProjectTriggers().forEach(function(t){ if(t.getHandlerFunction() === 'kirimRekapHarian'){ ScriptApp.deleteTrigger(t); n++; } });
+  Logger.log(n ? 'Trigger rekap harian dihapus (' + n + '). Tidak ada kiriman otomatis.' : 'Tidak ada trigger rekap harian terpasang.');
+}
 function pasangTrigger(){
   ScriptApp.getProjectTriggers().forEach(function(t){ if(t.getHandlerFunction() === 'kirimRekapHarian') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('kirimRekapHarian').timeBased().atHour(REKAP_JAM).everyDays(1).inTimezone('Asia/Jakarta').create();
@@ -431,4 +436,4 @@ function previewKomitmenPt3(){ kirimKomitmen_({ kering: true }); }
 function kirimKomitmenPt3(){ kirimKomitmen_({}); }
 function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
-const ext_ = { cek: cekTelegram, kirimTerakhir: kirimTerakhir, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
+const ext_ = { cek: cekTelegram, hentikan: hentikanTrigger, kirimTerakhir: kirimTerakhir, kirimSemua: kirimSemua, kirimMedanBinjai: kirimMedanBinjai, kirimBinjai: kirimBinjai, kirimMedan: kirimMedan, komitmenPreview: previewKomitmenPt3, komitmenKirim: kirimKomitmenPt3, komitmenTes: kirimTesKomitmenPt3, izinkan: izinkanTelegram, kirimKemarin: kirimKemarin, kirimTesKemarin: kirimTesKemarin, kirimHarian: kirimHarian, kirimTes: kirimTes, pasangTrigger: pasangTrigger };
