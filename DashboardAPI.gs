@@ -926,6 +926,7 @@ function rkTanggalTerakhir_(wil){
 }
 /** SATU perintah: per district (Medan, Binjai) kirim komitmen PT3 TA, lalu REKAP UPDATE PROGRESS semua LoP tahap Instalasi (tidak harus diupdate hari ini). Ke grup rute district. */
 function kirimTerakhir(){
+  Logger.log('kirimTerakhir v14Des-1745: ' + (rkProp_('TG_TEST_CHAT') ? '!! TG_TEST_CHAT TERISI (' + rkProp_('TG_TEST_CHAT') + ') -> semua masuk ke chat itu' : 'TG_TEST_CHAT kosong') + ' | rute: ' + JSON.stringify(ROUTE_DISTRICT));
   WIL_HARIAN.forEach(function(w){
     rkKomitmenDulu_({ wil: w });
     try{ const m = kirimProgresInstalasi_({ wil: w }); Logger.log('Instalasi ' + w + ': ' + m.jumlah + ' LoP'); }catch(e){ Logger.log('Instalasi ' + w + ' GAGAL: ' + e.message); }
