@@ -459,8 +459,8 @@ const PI_JUM = function(o, re){ return Object.keys(o).reduce(function(a, k){ ret
 /** Blok progres kabel/tiang/ODP terhadap plan (siap tempel di bawah id LoP). */
 function piDetail_(plan, akum){
   const baris = PI_KAT.map(function(k){
-    const p = PI_JUM(plan, k.re), d = PI_JUM(akum, k.re); if(!p && !d) return '';
-    const pc = p ? Math.round(d / p * 100) : null;
+    const p = PI_JUM(plan, k.re), d = PI_JUM(akum, k.re);   // tetap tampil walau 0%
+    const pc = p ? Math.round(d / p * 100) : (d ? null : 0);
     return k.nama.padEnd(6) + (kmRibu_(d) + '/' + (p ? kmRibu_(p) : '-')).padStart(11) + ' ' + k.sat.padEnd(4) + (pc === null ? '' : String(pc).padStart(4) + '% ' + PI_BAR(Math.min(100, pc)));
   }).filter(String);
   return baris.length ? '\n<pre>' + rkEsc_(baris.join('\n')) + '</pre>' : '\n    <i>plan / volume belum ada</i>';
