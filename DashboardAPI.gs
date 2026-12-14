@@ -1060,16 +1060,13 @@ function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
 /* ================= LAPORAN: PROGRESS INSTALASI (semua LoP berstatus Instalasi: kabel, tiang, ODP vs plan) ================= */
 const PI_KAT = [ { nama: 'Kabel', re: /^(AC-OF|KABEL)/i, sat: 'm' }, { nama: 'Tiang', re: /^(PU-S|TIANG)/i, sat: 'btg' }, { nama: 'ODP', re: /^ODP/i, sat: 'unit' } ];
-const PI_BAR = function(p){ const n = Math.max(0, Math.min(5, Math.round(p / 20))); return '▰▰▰▰▰'.slice(0, n) + '▱▱▱▱▱'.slice(0, 5 - n); };
 const PI_JUM = function(o, re){ return Object.keys(o).reduce(function(a, k){ return re.test(k) ? a + Number(o[k] || 0) : a; }, 0); };
 /** Blok progres kabel/tiang/ODP terhadap plan (siap tempel di bawah id LoP). */
 function piDetail_(plan, akum){
-  const baris = PI_KAT.map(function(k){
+  return PI_KAT.map(function(k){
     const p = PI_JUM(plan, k.re), d = PI_JUM(akum, k.re);   // tetap tampil walau 0%
-    const pc = p ? Math.round(d / p * 100) : (d ? null : 0);
-    return k.nama.padEnd(6) + (kmRibu_(d) + '/' + (p ? kmRibu_(p) : '-')).padStart(11) + ' ' + k.sat.padEnd(4) + (pc === null ? '' : String(pc).padStart(4) + '% ' + PI_BAR(Math.min(100, pc)));
-  }).filter(String);
-  return baris.length ? '\n<pre>' + rkEsc_(baris.join('\n')) + '</pre>' : '\n    <i>plan / volume belum ada</i>';
+    return '\n    ' + k.nama + ': ' + kmRibu_(d) + ' / ' + (p ? kmRibu_(p) : '-') + ' ' + k.sat + (p ? ' (' + Math.round(d / p * 100) + '%)' : (d ? '' : ' (0%)'));
+  }).join('');
 }
 function piTgl_(d){ return d ? 'update ' + rkEsc_(rkTglIndo_(d).replace(/^[^,]+,\s*/, '').replace(/\s\d{4}$/, '')) : 'belum ada update web'; }
 function piSusun_(wil){
