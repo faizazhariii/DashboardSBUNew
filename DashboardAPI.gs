@@ -1018,12 +1018,13 @@ function kmHitung_(wil){
 function kmNama_(n, id){ const t = String(n || '').replace(/^(MDN|ACH|BNA|BJI|RAP|PMS|PSP)\s+(JPP\s+)?PT[34][\s\-]+/i, '').trim(); return rkPotong_(t || id, 42); }
 function kmSusun_(wil){
   const d = kmHitung_(wil), keys = Object.keys(d.agg).sort(function(a, b){ return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
-  const tot = { lop: 0, port: 0 }, w = new Date(), GARIS = '━━━━━━━━━━━━━━━━';
+  const tot = { lop: 0, port: 0 }, w = new Date(), GARIS = '━━━━━━━━━━━━━━━━', adaProgres = keys.some(function(k){ return parseInt(k, 10) === 5 || parseInt(k, 10) === 6; });
+  const lg = adaProgres ? rkBacaLog_('SEMUA') : null, pl = adaProgres ? rkPlan_() : null;
   const blok = function(k){   // satu tahap: judul + subtotal, lalu tiap LoP (nama, id, port)
     const a = d.agg[k], n = parseInt(k, 10), lop = a.ta[0] + a.fh[0], port = a.ta[1] + a.fh[1], nm = String(k).replace(/^\d+\.\s*/, '').toUpperCase();
     let x = '<b>' + rkEsc_(nm) + '</b> · ' + lop + ' LoP · <b>' + kmRibu_(port) + '</b> port';
     a.items.sort(function(p, q){ return q.port - p.port || String(p.nama).localeCompare(String(q.nama)); }).forEach(function(o){
-      x += '\n• ' + rkEsc_(kmNama_(o.nama, o.id)) + '\n    <code>' + rkEsc_(o.id) + '</code> · <b>' + o.port + '</b> port';
+      x += '\n• ' + rkEsc_(kmNama_(o.nama, o.id)) + '\n    <code>' + rkEsc_(o.id) + '</code> · <b>' + o.port + '</b> port' + (lg && (n === 5 || n === 6) ? ' · ' + piTgl_(lg.terakhir['TA|' + o.id]) + piDetail_(pl[o.id] || {}, lg.akum['TA|' + o.id] || {}) : '');
     });
     return x;
   };
@@ -1057,6 +1058,18 @@ function kirimTesKomitmenPt3(){ kirimKomitmen_({ tes: true }); }
 
 /* ================= LAPORAN: PROGRESS INSTALASI (semua LoP berstatus Instalasi: kabel, tiang, ODP vs plan) ================= */
 const PI_KAT = [ { nama: 'Kabel', re: /^(AC-OF|KABEL)/i, sat: 'm' }, { nama: 'Tiang', re: /^(PU-S|TIANG)/i, sat: 'btg' }, { nama: 'ODP', re: /^ODP/i, sat: 'unit' } ];
+const PI_BAR = function(p){ const n = Math.max(0, Math.min(5, Math.round(p / 20))); return '▰▰▰▰▰'.slice(0, n) + '▱▱▱▱▱'.slice(0, 5 - n); };
+const PI_JUM = function(o, re){ return Object.keys(o).reduce(function(a, k){ return re.test(k) ? a + Number(o[k] || 0) : a; }, 0); };
+/** Blok progres kabel/tiang/ODP terhadap plan (siap tempel di bawah id LoP). */
+function piDetail_(plan, akum){
+  const baris = PI_KAT.map(function(k){
+    const p = PI_JUM(plan, k.re), d = PI_JUM(akum, k.re); if(!p && !d) return '';
+    const pc = p ? Math.round(d / p * 100) : null;
+    return k.nama.padEnd(6) + (kmRibu_(d) + '/' + (p ? kmRibu_(p) : '-')).padStart(11) + ' ' + k.sat.padEnd(4) + (pc === null ? '' : String(pc).padStart(4) + '% ' + PI_BAR(Math.min(100, pc)));
+  }).filter(String);
+  return baris.length ? '\n<pre>' + rkEsc_(baris.join('\n')) + '</pre>' : '\n    <i>plan / volume belum ada</i>';
+}
+function piTgl_(d){ return d ? 'update ' + rkEsc_(rkTglIndo_(d).replace(/^[^,]+,\s*/, '').replace(/\s\d{4}$/, '')) : 'belum ada update web'; }
 function piSusun_(wil){
   const src = KM_SUMBER[0], sh = SpreadsheetApp.openById(REKAP_SS).getSheets().filter(function(x){ return x.getSheetId() === src.gid; })[0]; if(!sh) throw new Error('Sheet ' + src.k + ' tidak ditemukan');
   const v = sh.getDataRange().getValues(), h = v[0].map(function(x){ return String(x).replace(/\s+/g, ' ').trim().toUpperCase(); });
@@ -1070,18 +1083,12 @@ function piSusun_(wil){
     items.push({ id: id, nama: String(r[ci.nama]).trim(), port: Number(String(r[ci.port]).replace(/[^\d]/g, '')) || 0, diKomit: diKomit, akum: log.akum[src.k + '|' + id] || {}, plan: plan[id] || {}, tgl: log.terakhir[src.k + '|' + id] });
   }
   items.sort(function(a, b){ return b.port - a.port || String(a.nama).localeCompare(String(b.nama)); });
-  const GARIS = '━━━━━━━━━━━━━━━━', bar = function(p){ const n = Math.max(0, Math.min(5, Math.round(p / 20))); return '▰▰▰▰▰'.slice(0, n) + '▱▱▱▱▱'.slice(0, 5 - n); };
-  const jum = function(o, re){ return Object.keys(o).reduce(function(a, k){ return re.test(k) ? a + Number(o[k] || 0) : a; }, 0); };
+  const GARIS = '━━━━━━━━━━━━━━━━';
   let t = '<b>REKAP UPDATE PROGRESS · PT3 TA · INSTALASI</b>\n<b>' + rkEsc_(wil || 'SEMUA DISTRICT') + '</b> · ' + BLN_INDO_[wb.getUTCMonth()] + ' ' + wb.getUTCFullYear() + '\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\n' + GARIS + '\n\n<b>INSTALASI</b> · ' + items.length + ' LoP · <b>' + kmRibu_(items.reduce(function(a, o){ return a + o.port; }, 0)) + '</b> port';
   items.forEach(function(o){
-    t += '\n\n• ' + rkEsc_(kmNama_(o.nama, o.id)) + '\n    <code>' + rkEsc_(o.id) + '</code> · <b>' + o.port + '</b> port · ' + (o.tgl ? 'update ' + rkEsc_(rkTglIndo_(o.tgl).replace(/^[^,]+,\s*/, '').replace(/\s\d{4}$/, '')) : 'belum ada update web');
+    t += '\n\n• ' + rkEsc_(kmNama_(o.nama, o.id)) + '\n    <code>' + rkEsc_(o.id) + '</code> · <b>' + o.port + '</b> port · ' + piTgl_(o.tgl);
     if(!o.diKomit) t += '\n    <i>tidak masuk komitmen bulan ini</i>';
-    const baris = PI_KAT.map(function(k){
-      const p = jum(o.plan, k.re), d = jum(o.akum, k.re); if(!p && !d) return '';
-      const pc = p ? Math.round(d / p * 100) : null;
-      return k.nama.padEnd(6) + (kmRibu_(d) + '/' + (p ? kmRibu_(p) : '-')).padStart(11) + ' ' + k.sat.padEnd(4) + (pc === null ? '' : String(pc).padStart(4) + '% ' + bar(Math.min(100, pc)));
-    }).filter(String);
-    t += baris.length ? '\n<pre>' + rkEsc_(baris.join('\n')) + '</pre>' : '\n    <i>plan / volume belum ada</i>';
+    t += piDetail_(o.plan, o.akum);
   });
   return { teks: t.replace(/\s+$/, ''), jumlah: items.length };
 }
