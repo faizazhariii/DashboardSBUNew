@@ -319,13 +319,11 @@ function rkTanggalTerakhir_(wil){
   });
   return best;
 }
-/** SATU perintah: per district (Medan, Binjai) kirim komitmen PT3 TA, lalu rekap volume dari update TERAKHIR (walau bukan hari ini; LoP Instalasi yang hanya diupdate di sheet satu hari sebelumnya ikut). */
+/** SATU perintah: per district (Medan, Binjai) kirim komitmen PT3 TA, lalu REKAP UPDATE PROGRESS semua LoP tahap Instalasi (tidak harus diupdate hari ini). Ke grup rute district. */
 function kirimTerakhir(){
   WIL_HARIAN.forEach(function(w){
-    const t = rkTanggalTerakhir_(w); if(!t){ Logger.log(w + ': belum ada update sama sekali di LOG_PROGRESS'); return; }
     rkKomitmenDulu_({ wil: w });
-    const r = rekap_({ wil: w, tanggal: t, sheetHari: 1 });
-    Logger.log('Update terakhir ' + w + ' = ' + t + ': ' + (r.jumlah ? JSON.stringify(r.pesan.map(function(p){ return p.district + ' ' + p.status; })) : 'tidak terkirim'));
+    try{ const m = kirimProgresInstalasi_({ wil: w }); Logger.log('Instalasi ' + w + ': ' + m.jumlah + ' LoP'); }catch(e){ Logger.log('Instalasi ' + w + ' GAGAL: ' + e.message); }
   });
 }
 function kirimMedanBinjai(){ rkHarian_({}); }
@@ -460,7 +458,7 @@ function piSusun_(wil){
   items.sort(function(a, b){ return b.port - a.port || String(a.nama).localeCompare(String(b.nama)); });
   const GARIS = '━━━━━━━━━━━━━━━━', bar = function(p){ const n = Math.max(0, Math.min(5, Math.round(p / 20))); return '▰▰▰▰▰'.slice(0, n) + '▱▱▱▱▱'.slice(0, 5 - n); };
   const jum = function(o, re){ return Object.keys(o).reduce(function(a, k){ return re.test(k) ? a + Number(o[k] || 0) : a; }, 0); };
-  let t = '<b>PROGRESS INSTALASI · PT3 TA</b>\n<b>' + rkEsc_(wil || 'SEMUA DISTRICT') + '</b> · ' + BLN_INDO_[wb.getUTCMonth()] + ' ' + wb.getUTCFullYear() + '\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\n' + GARIS + '\n\n<b>INSTALASI</b> · ' + items.length + ' LoP · <b>' + kmRibu_(items.reduce(function(a, o){ return a + o.port; }, 0)) + '</b> port';
+  let t = '<b>REKAP UPDATE PROGRESS · PT3 TA · INSTALASI</b>\n<b>' + rkEsc_(wil || 'SEMUA DISTRICT') + '</b> · ' + BLN_INDO_[wb.getUTCMonth()] + ' ' + wb.getUTCFullYear() + '\n' + rkEsc_(rkTglIndo_(w) + ' · ' + Utilities.formatDate(w, 'Asia/Jakarta', 'HH:mm') + ' WIB') + '\n' + GARIS + '\n\n<b>INSTALASI</b> · ' + items.length + ' LoP · <b>' + kmRibu_(items.reduce(function(a, o){ return a + o.port; }, 0)) + '</b> port';
   items.forEach(function(o){
     t += '\n\n• ' + rkEsc_(kmNama_(o.nama, o.id)) + '\n    <code>' + rkEsc_(o.id) + '</code> · <b>' + o.port + '</b> port · ' + (o.tgl ? 'update ' + rkEsc_(rkTglIndo_(o.tgl).replace(/^[^,]+,\s*/, '').replace(/\s\d{4}$/, '')) : 'belum ada update web');
     if(!o.diKomit) t += '\n    <i>tidak masuk komitmen bulan ini</i>';
@@ -476,7 +474,7 @@ function piSusun_(wil){
 function kirimProgresInstalasi_(opsi){
   opsi = opsi || {}; const m = piSusun_(opsi.wil);
   if(opsi.kering){ Logger.log(m.teks.replace(/<[^>]+>/g, '')); return m; }
-  const uji = rkProp_('TG_TEST_CHAT'), tujuan = uji ? { chat: uji, thread: 0 } : (opsi.ke || { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 });
+  const uji = rkProp_('TG_TEST_CHAT'), rt = opsi.wil && ROUTE_DISTRICT[opsi.wil], tujuan = uji ? { chat: uji, thread: 0 } : (opsi.ke || (rt ? { chat: rt.chat, thread: rt.thread || 0 } : { chat: CHAT_REKAP, thread: THREAD_REKAP || 0 }));
   rkKirim_(tujuan.chat, tujuan.thread, m.teks); Logger.log('Progress instalasi ' + (opsi.wil || '') + ' terkirim ke ' + tujuan.chat); return m;
 }
 function previewProgresInstalasi(){ ['MEDAN', 'BINJAI'].forEach(function(w){ kirimProgresInstalasi_({ wil: w, kering: true }); }); }
