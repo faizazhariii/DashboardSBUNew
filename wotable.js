@@ -1,3 +1,28 @@
+/* TTD berjalan: hari sejak tanggal order sampai hari ini; berhenti (dikunci) di tanggal golive bila ada. */
+(function(){
+  var MON = {jan:0,feb:1,mar:2,apr:3,mei:4,may:4,jun:5,jul:6,agu:7,aug:7,sep:8,okt:9,oct:9,nov:10,des:11,dec:11};
+  function pd(s, mdy){
+    s = String(s == null ? '' : s).trim(); if(!s || s === '-') return null;
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return new Date(+m[1], +m[2]-1, +m[3]);
+    m = s.match(/^(\d{1,2})[\/\-\s]+([A-Za-z]{3,})[a-z]*[\/\-\s,]+(\d{2,4})/);
+    if(m && MON[m[2].slice(0,3).toLowerCase()] !== undefined){ var y = +m[3]; if(y < 100) y += 2000; return new Date(y, MON[m[2].slice(0,3).toLowerCase()], +m[1]); }
+    m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+    if(m){ var a = +m[1], b = +m[2], yy = +m[3]; if(yy < 100) yy += 2000; if(mdy){ var t0 = a; a = b; b = t0; }   /* mdy: sheet HEM/OLO menulis m/d/yyyy */ if(b > 12 && a <= 12){ var t = a; a = b; b = t; } return new Date(yy, b-1, a); }   /* a = hari, b = bulan; bila bulan > 12 dibalik otomatis */
+    return null;
+  }
+  window.ttdHari = function(mulai, akhir, mdy){
+    var a = pd(mulai, mdy); if(!a) return null; var b = pd(akhir, mdy), fin = !!b; if(!b) b = new Date();
+    var n = Math.floor((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5);
+    return n < 0 ? null : { n: n, fin: fin };
+  };
+  /* kolom tabel: getMulai(r) / getAkhir(r) -> teks tanggal */
+  window.ttdCol = function(getMulai, getAkhir, mdy){
+    return { k:'ttdj', label:'TTD Berjalan (hari)', cls:'num',
+      val:function(r){ var t = window.ttdHari(getMulai(r), getAkhir(r), mdy); return t ? String(t.n) : ''; },
+      sv:function(r){ var t = window.ttdHari(getMulai(r), getAkhir(r), mdy); return t ? t.n : -1; },
+      html:function(r){ var t = window.ttdHari(getMulai(r), getAkhir(r), mdy); return t ? '<span title="' + (t.fin ? 'Dihitung sampai tanggal golive' : 'Masih berjalan sampai hari ini') + '"' + (t.fin ? '' : ' style="font-weight:700"') + '>' + t.n + (t.fin ? ' ✓' : '') + '</span>' : '—'; } };
+  };
+})();
 /* ============================================================
    Work Order table generik (header sort/filter, quick filter, kolom,
    drawer detail) + bar-list + performa untuk halaman HEM & OLO.
@@ -361,6 +386,7 @@
       {k:'komit', label:'Komitmen Golive', late:1, val:function(r){ return hemGet(r,'Komitmen Golive'); }, sv:function(r){ var d = parseDMY(hemGet(r,'Komitmen Golive')); return d ? d.getTime() : 0; }},
       {k:'prog', label:'Progres Lapangan', pill:1, val:function(r){ return hemGet(r,'Progress Lapangan'); }},
       {k:'tgl', label:'Tgl Submit Order NDE', val:function(r){ return hemGet(r,'Tanggal submit order nde'); }},
+      window.ttdCol(function(r){ return hemGet(r,'Tanggal submit order nde'); }, function(r){ return hemGet(r,'Tanggal Golive Real'); }, true),
       {k:'det', label:'Detail Progres', det:1, text:1, val:function(r){ return hemGet(r,'Detail Progres'); }},
       {k:'cat', label:'Catatan', text:1, noDrawer:0, val:function(r){ return hemGet(r,'CATATAN') || hemGet(r,'W'); }, html:function(r){ return renderCatatanCell('hem', hemGet(r,'IHLD'), hemGet(r,'CATATAN') || hemGet(r,'W')); }},
       {k:'pt1', label:'Status PT1', val:function(r){ return getByColLetter(r,'Y'); }, html:function(r){ return renderStatusPT1Cell('hem', hemGet(r,'IHLD'), getByColLetter(r,'Y')); }},
@@ -414,6 +440,7 @@
       {k:'pjg', label:'Panjang Kabel (m)', drawerOnly:1, val:function(r){ return oloPjg(r); }},
       {k:'nde', label:'NDE Work Order', val:function(r){ return oloGet(r,'NDE WORK ORDER KE TA'); }},
       {k:'tgl', label:'Tanggal Order', val:function(r){ return oloGet(r,'TANGGAL ORDER'); }},
+      window.ttdCol(function(r){ return oloGet(r,'TANGGAL ORDER'); }, function(r){ return oloGet(r,'Tanggal Golive Real'); }, true),
       {k:'komit', label:'Komitmen Golive', late:1, val:function(r){ return oloGet(r,'Komitmen Golive'); }, sv:function(r){ var d = parseDMY(oloGet(r,'Komitmen Golive')); return d ? d.getTime() : 0; }},
       {k:'det', label:'Detail Progres', det:1, text:1, val:function(r){ return oloGet(r,'Detail Progres'); }},
       {k:'cat', label:'Catatan', text:1, val:function(r){ return oloGet(r,'CATATAN'); }, html:function(r){ return renderCatatanCell('olo', oloGet(r,'IHLD'), oloGet(r,'CATATAN')); }},
@@ -486,6 +513,7 @@
       {k:'batch', label:'Batch', val:function(r){ return mbbGet(r,'BATCH WO'); }},
       {k:'mitra', label:'Mitra', val:function(r){ return mbbGet(r,'MITRA'); }},
       {k:'tgl', label:'Tgl WO', val:function(r){ return mbbGet(r,'TGL WO'); }},
+      window.ttdCol(function(r){ return mbbGet(r,'TGL WO'); }, function(r){ return mbbGet(r,'RFS DATE'); }),
       {k:'status', label:'Status', pill:1, val:function(r){ return mbbGet(r,'STATUS'); }},
       {k:'sub', label:'Sub Status', val:function(r){ return mbbGet(r,'SUB STATUS'); }},
       {k:'komit', label:'Komitmen OA', late:1, val:function(r){ return mbbGet(r,'TGL COMMIT OA FIX'); }, sv:function(r){ var d = parseDMY(mbbGet(r,'TGL COMMIT OA FIX')); return d ? d.getTime() : 0; }},

@@ -9255,6 +9255,11 @@ const PT3_COLS = [
   {k:'sto',   label:'STO',           val:r=>pt3Get(r,'STO')},
   {k:'mitra', label:'Mitra',         val:r=>pt3Get(r,'Mitra')},
   {k:'tgl',   label:'Tgl Order',     val:r=>pt3Get(r,'Tgl Order'), sv:r=>_woDate(pt3Get(r,'Tgl Order'))},
+  /* TTD berjalan (helper window.ttdHari ada di wotable.js, dimuat belakangan, jadi dipanggil saat render) */
+  {k:'ttdj', label:'TTD Berjalan (hari)', cls:'num',
+    val:r=>{ const t = window.ttdHari && ttdHari(pt3Get(r,'Tgl Order'), pt3Get(r,'TANGGAL GOLIVE')); return t ? String(t.n) : ''; },
+    sv:r=>{ const t = window.ttdHari && ttdHari(pt3Get(r,'Tgl Order'), pt3Get(r,'TANGGAL GOLIVE')); return t ? t.n : -1; },
+    html:r=>{ const t = window.ttdHari && ttdHari(pt3Get(r,'Tgl Order'), pt3Get(r,'TANGGAL GOLIVE')); return t ? '<span title="'+(t.fin?'Dihitung sampai tanggal golive':'Masih berjalan sampai hari ini')+'"'+(t.fin?'':' style="font-weight:700"')+'>'+t.n+(t.fin?' ✓':'')+'</span>' : '—'; }},
   {k:'status',label:'Status',        val:r=>pt3Get(r,'Status'), pill:1},
   {k:'sub',   label:'Sub Status',    val:r=>pt3Get(r,'SUB STATUS KONS')},
   {k:'detail',label:'Detail Status', val:r=>pt3Get(r,'DETAIL STATUS'), text:1},
@@ -13138,7 +13143,7 @@ oloLoadDataAuto();
 <script src="qe-recap.js?v=20261208a"></script>
 <script src="topo.js?v=20261111e"></script>
 <script src="kml.js?v=20261111h"></script>
-<script src="wotable.js?v=20261205a"></script>
+<script src="wotable.js?v=20261215a"></script>
 <script src="idleport.js?v=20261112"></script>
 <script src="needoltcap.js?v=20261115c"></script>
 <script src="updates.js?v=20261115a"></script>
