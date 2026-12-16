@@ -528,7 +528,9 @@
       if (!cur.status && g(r, 'st')) cur.status = g(r, 'st');
       var alpro = g(r, 'alpro').replace(/^\*\s*/, '').split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean).join(' · ');
       if (!alpro && !g(r, 'det') && !g(r, 'ket')) return;
-      var ap = { nama: alpro || '(alpro)', stat: g(r, 'sp'), co: g(r, 'co'), ket: g(r, 'ket'), items: dsItems(g(r, 'det')) };
+      var its = [];
+      dsItems(g(r, 'det')).forEach(function(it){ var y = its.filter(function(z){ return z.des === it.des; })[0]; if (y){ y.plan += it.plan; y.aktual += it.aktual; y.hi += it.hi; } else its.push(it); });  /* kode yang sama 2x dalam 1 alpro dijumlah */
+      var ap = { nama: alpro || '(alpro)', lines: g(r, 'alpro').replace(/^\*\s*/, '').split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean), stat: g(r, 'sp'), co: g(r, 'co'), ket: g(r, 'ket'), items: its };
       cur.alpros.push(ap);
       ap.items.forEach(function(it){
         var x = cur.items.filter(function(y){ return y.des === it.des; })[0];
@@ -698,7 +700,7 @@
     return ada.map(function(a){
       var p = pct(a.items.reduce(function(s, it){ return s + clamp01(it.aktual / it.plan); }, 0) / a.items.length);
       return '<div style="margin-bottom:16px;border:1px solid var(--line,#dde4ee);border-radius:10px;background:#fff;overflow:hidden;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:#16406F;color:#fff;padding:7px 12px;font-weight:700;font-size:13px;"><span style="overflow-wrap:anywhere;">' + esc(a.nama) + '</span><span style="white-space:nowrap;">' + p + '%</span></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:#16406F;color:#fff;padding:8px 12px;"><div style="min-width:0;overflow-wrap:anywhere;"><div style="font-weight:700;font-size:13.5px;">' + esc((a.lines && a.lines[0]) || a.nama) + '</div>' + (a.lines && a.lines.length > 1 ? '<div style="font-size:11.5px;opacity:.85;margin-top:2px;">' + esc(a.lines.slice(1).join(' \u00B7 ')) + '</div>' : '') + '</div><span style="white-space:nowrap;font-weight:700;font-size:15px;">' + p + '%</span></div>' +
         '<div style="padding:10px 12px 2px;">' + dsMatRows(a.items) + '</div></div>';
     }).join('');
   }
@@ -844,7 +846,7 @@
         '<td class="l" style="font-size:12px;min-width:120px;">' + esc(l.subkon || '\u2014') + '</td><td class="l" style="min-width:240px;max-width:360px;font-size:12px;line-height:1.45;color:var(--text-dim);white-space:normal;">' + esc(first) + '</td>' + noteCell('DUSEM', l.nama, '') + '</tr>';
       if (open){
         html += '<tr><td colspan="7" style="background:var(--panel-2,#f4f7fb);padding:16px 20px;text-align:left;white-space:normal;">' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:26px;text-align:left;">' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:26px;text-align:left;box-sizing:border-box;width:min(100%,calc(100vw - 150px));position:sticky;left:16px;">' +
             '<div style="min-width:0;"><div style="font-weight:700;font-size:14px;margin-bottom:8px;">Progres Material <span style="font-weight:400;font-size:12px;color:var(--text-dim);">(terpasang / kebutuhan)</span></div>' + dsMatPanel(l) + '</div>' +
             '<div style="min-width:0;"><div style="font-weight:700;font-size:14px;margin-bottom:8px;">Riwayat Detail Progress</div><div style="font-size:13px;line-height:1.55;max-height:420px;overflow-y:auto;overflow-wrap:anywhere;text-align:left;">' + dsLogHtml(l.detail) + '</div></div>' +
           '</div></td></tr>';
