@@ -492,6 +492,58 @@
   var ds = { lops: [], updates: [], loadedAt: null };
   var dsOpen = {};
 
+
+  /* ---------- Sumber data Dusem: sheet "DUSEM" di spreadsheet QE (gid 669550214), dibaca langsung sebagai CSV ---------- */
+  var DS_SHEET = '1dJxjgK-Y57g4Qii-M3SDgVXmWBVjNLvKjNQaiaUbDkc', DS_GID = '669550214';
+  function dsNum(x){ var n = Number(String(x == null ? '' : x).replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; }
+  function dsUnit(d){ return /^(KABEL|KU|AC-OF|DC-OF|DD-|BKR|RGL|HDPE)/i.test(d) ? 'm' : (/TIANG|^PU-S|^PT-TT|^PC-TT|^PB-TT/i.test(d) ? 'btg' : 'unit'); }
+  function dsItems(text){
+    var out = [];
+    String(text || '').split(/\r?\n/).forEach(function(raw){
+      var t = raw.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}️]/gu, '').trim(), m;
+      if ((m = t.match(/^([^:|]+?)\s*:\s*\|\s*([\d.,]+)\s*\|\s*([\d.,]+)\s*\|\s*([\d.,]+)\s*\|/))) out.push({ des: m[1], plan: dsNum(m[2]), akt: dsNum(m[4]) });         /* tabel: Designator | Volume | Selesai HI | Total Selesai | Sisa */
+      else if ((m = t.match(/^([^:|]+?)\s*:\s*([\d.,]+)\s*\/\s*([\d.,]+)\s*\/+\s*[\d.,]*\s*%?/))) out.push({ des: m[1], plan: dsNum(m[2]), akt: dsNum(m[3]) });   /* "KABEL 48 : plan/aktual/%" */
+    });
+    return out.filter(function(i){ return i.plan > 0 && !/^DESIGNATOR$/i.test(i.des.trim()); }).map(function(i){
+      var d = i.des.replace(/^TAING/i, 'TIANG').replace(/^KU\s+/i, 'KABEL ').replace(/\s+/g, ' ').trim().toUpperCase();
+      return { des: d, unit: dsUnit(d), plan: i.plan, aktual: i.akt };
+    });
+  }
+  function dsParse(rows){
+    var h = rows[0].map(function(x){ return String(x).trim().toLowerCase(); });
+    var c = function(n){ return h.indexOf(n); }, ix = { no: c('no.'), nama: c('nama lop'), sub: c('subkon'), sto: c('sto'), st: c('status'), alpro: c('alpro'), sp: c('status pekerjaan alpro'), det: c('detail pekerjaan'), co: c('co'), ket: c('ket') };
+    if (ix.nama < 0 || ix.alpro < 0 || ix.det < 0) throw new Error('Kolom sheet DUSEM tidak sesuai (butuh: Nama LOP, Alpro, Detail Pekerjaan)');
+    var g = function(r, k){ return ix[k] >= 0 ? String(r[ix[k]] == null ? '' : r[ix[k]]).trim() : ''; };
+    var lops = [], cur = null;
+    rows.slice(1).forEach(function(r, i){
+      if (g(r, 'nama')){ cur = { row: i + 2, no: g(r, 'no'), nama: g(r, 'nama'), subkon: g(r, 'sub'), sto: g(r, 'sto'), status: g(r, 'st'), alpros: [], items: [], detail: '', terakhir: '', nilai: 0 }; lops.push(cur); }
+      if (!cur) return;
+      if (!cur.status && g(r, 'st')) cur.status = g(r, 'st');
+      var alpro = g(r, 'alpro').replace(/^\*\s*/, '').split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean).join(' · ');
+      if (!alpro && !g(r, 'det') && !g(r, 'ket')) return;
+      cur.alpros.push({ nama: alpro || '(alpro)', stat: g(r, 'sp'), co: g(r, 'co'), ket: g(r, 'ket') });
+      dsItems(g(r, 'det')).forEach(function(it){
+        var x = cur.items.filter(function(y){ return y.des === it.des; })[0];
+        if (x){ x.plan += it.plan; x.aktual += it.aktual; } else cur.items.push(it);
+      });
+    });
+    lops.forEach(function(l){
+      l.detail = l.alpros.map(function(a){ return '▸ ' + a.nama + (a.stat ? ' · ' + a.stat : '') + (a.ket ? '\n' + a.ket : ''); }).join('\n');
+      var a = l.alpros.filter(function(x){ return x.ket && !/^DONE\s*\S{0,3}$/i.test(x.ket.trim()); })[0] || l.alpros.filter(function(x){ return x.ket; })[0];
+      l.terakhir = a ? (a.ket.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean)[0] || '') : '';
+    });
+    return lops;
+  }
+  async function dsLoadSheet(){
+    var url = 'https://docs.google.com/spreadsheets/d/' + DS_SHEET + '/gviz/tq?tqx=out:csv&gid=' + DS_GID + '&_=' + Date.now(), res;
+    try { res = await fetch(url, { cache: 'no-store' }); } catch (e) { throw new Error('Sheet DUSEM tidak bisa dibaca (jaringan / izin berbagi)'); }
+    var txt = await res.text();
+    if (!res.ok || /^\s*</.test(txt)) throw new Error('Sheet DUSEM tidak bisa dibaca web. Pastikan spreadsheet QE dibagikan "Anyone with the link: Viewer".');
+    var rows = Papa.parse(txt, { header: false, skipEmptyLines: true }).data;
+    if (rows.length < 2) throw new Error('Sheet DUSEM kosong');
+    return dsParse(rows);
+  }
+
   function dsLabel(st){ return String(st || '').replace(/^\d+\s*/, '') || '—'; }
   function dsColor(st){
     var c = String(st).slice(0, 2);
@@ -524,9 +576,11 @@
     var body = $('dsBody');
     if (force || !ds.loadedAt) body.innerHTML = '<div class="state-msg">Memuat data Dusem…</div>';
     try {
-      var r = await Promise.all([api('dsStructure'), api('dsUpdates', '&limit=15'), notesLoad(force)]);
-      ds.lops = r[0].lops || []; ds.updates = r[1].updates || []; ds.loadedAt = new Date();
+      var r = await Promise.all([dsLoadSheet(), notesLoad(force)]);
+      ds.lops = r[0] || []; ds.loadedAt = new Date();
       dsRender();
+      /* log update dari Mini Web (sumber lama) dimuat belakangan: kalau gagal, halaman tetap jalan */
+      api('dsUpdates', '&limit=15').then(function(u){ ds.updates = u.updates || []; if ($('dsBody')) dsRender(); }).catch(function(){});
     } catch (e) { errBox(body, e); }
   }
   function dsRender(){
@@ -535,8 +589,8 @@
     L.forEach(function(l){ l.items.forEach(function(it){ pairs++; sum += clamp01(it.aktual / it.plan); if (it.aktual >= it.plan) full++; }); });
     var tot = pairs ? sum / pairs : 0;
     var cnt = function(codes){ return L.filter(function(l){ return codes.indexOf(String(l.status).slice(0, 2)) >= 0; }).length; };
-    var nilai = L.reduce(function(s, l){ return s + (l.nilai || 0); }, 0);
-    $('dsSource').textContent = 'Sumber: sheet DUSEM & MATERIAL DUSEM · ' + L.length + ' LOP · dimuat ' + ds.loadedAt.toLocaleString('id-ID');
+    var alproAll = 0, alproCo = 0; L.forEach(function(l){ l.alpros.forEach(function(a){ alproAll++; if (/\u2705/.test(a.co)) alproCo++; }); });
+    $('dsSource').textContent = 'Sumber: sheet DUSEM (spreadsheet QE) · ' + L.length + ' LOP · dimuat ' + ds.loadedAt.toLocaleString('id-ID');
 
     var kpis = [
       ['Total LOP', L.length, '#0a2342'],
@@ -544,7 +598,7 @@
       ['Instalasi', cnt(['06']), '#2b6cb0'],
       ['Perizinan / Matdel', cnt(['04', '05']), '#d69e2e'],
       ['Progres Material', pct(tot) + '%', '#805ad5', full + ' dari ' + pairs + ' material penuh'],
-      ['Total Nilai', rp(nilai), '#16406F']
+      ['Alpro CO ✅', alproCo + ' / ' + alproAll, '#16406F', 'alpro yang sudah cut over']
     ];
     var stOrder = {}; L.forEach(function(l){ stOrder[l.status] = 1; });
     var sts = Object.keys(stOrder).sort();
@@ -561,7 +615,7 @@
         '<select id="dsFStatus" class="period-select"><option value="">Semua Status</option>' + sts.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '</select>' +
         '<select id="dsFSto" class="period-select"><option value="">Semua STO</option>' + stoList.map(function(s){ return '<option>' + esc(s) + '</option>'; }).join('') + '</select>' +
         '<span class="count" id="dsCount"></span></div>' +
-      '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table ds-tbl"><thead><tr><th class="l">Nama LOP</th><th>STO</th><th>Status</th><th>Progres Material</th><th>Nilai</th><th class="l">Detail Progress Terakhir</th><th class="l">Catatan</th></tr></thead><tbody id="dsTableBody"></tbody></table></div>' +
+      '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table ds-tbl"><thead><tr><th class="l">Nama LOP</th><th>STO</th><th>Status</th><th>Progres Material</th><th class="l">Subkon</th><th class="l">Detail Progress Terakhir</th><th class="l">Catatan</th></tr></thead><tbody id="dsTableBody"></tbody></table></div>' +
       '<p class="section-title" style="margin:22px 0 4px;font-size:15px;">Rekap per Material (seluruh LOP)</p>' +
       '<div class="table-card" style="overflow-x:auto;"><table class="mbb-report-table"><thead><tr><th>Material</th><th>Satuan</th><th>Kebutuhan</th><th>Terpasang</th><th>Progres</th><th>LOP</th></tr></thead><tbody>' + dsMaterialRows() + '</tbody></table></div>' +
       '<p class="section-title" style="margin:22px 0 4px;font-size:15px;">Update Terakhir dari Mini Web</p>' +
@@ -604,7 +658,8 @@
   }
   function dsLogHtml(t){
     return String(t || '').split('\n').map(function(x){ return x.trim().replace(/^"+|"+$/g, ''); }).filter(Boolean).map(function(x){
-      var m = x.match(/^\(([^)]*)\)\s*(.*)$/);
+      if (x.indexOf('\u25B8') === 0) return '<div style="padding:7px 0 3px;font-weight:700;color:var(--navy-2);">' + esc(x.slice(1).trim()) + '</div>';
+      var m = x.match(/^[\(\[]([^)\]]*)[\)\]]\s*(.*)$/);
       return m ? '<div style="padding:3px 0;border-bottom:1px solid var(--line);"><b style="color:var(--navy-2);margin-right:6px;">' + esc(m[1]) + '</b>' + esc(m[2]) + '</div>' : '<div style="padding:3px 0;">' + esc(x) + '</div>';
     }).join('') || '<span style="color:var(--text-dim);">Belum ada detail.</span>';
   }
@@ -614,12 +669,12 @@
     var html = '';
     rows.forEach(function(l){
       var p = dsPct(l), pp = p === null ? null : pct(p), open = !!dsOpen[l.row];
-      var first = (String(l.detail || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean)[0]) || '—';
+      var first = l.terakhir || (String(l.detail || '').split('\n').map(function(x){ return x.trim(); }).filter(Boolean)[0]) || '—';
       var pillBg = { '#167A4B': '#e3f4ea', '#2b6cb0': '#e4eefa', '#d69e2e': '#fbf1da', '#e07b39': '#fdebdd' }[dsColor(l.status)] || '#eef1f5';
       html += '<tr class="ds-row" data-row="' + l.row + '" style="cursor:pointer;"><td class="name l"><div class="ds-lop">' + (open ? '▾ ' : '▸ ') + esc(l.nama) + '</div></td><td>' + esc(l.sto) + '</td>' +
         '<td><span class="ds-pill" style="color:' + dsColor(l.status) + ';background:' + pillBg + ';">' + esc(l.status || '—') + '</span></td>' +
         '<td style="min-width:150px;">' + (pp === null ? '<span style="color:var(--text-dim);font-size:12px;">hanya jasa</span>' : bar(pp, colorFor(pp))) + '</td>' +
-        '<td style="white-space:nowrap;">' + rp(l.nilai) + '</td><td class="l" style="min-width:240px;max-width:360px;font-size:12px;line-height:1.45;color:var(--text-dim);white-space:normal;">' + esc(first) + '</td>' + noteCell('DUSEM', l.nama, '') + '</tr>';
+        '<td class="l" style="font-size:12px;min-width:120px;">' + esc(l.subkon || '\u2014') + '</td><td class="l" style="min-width:240px;max-width:360px;font-size:12px;line-height:1.45;color:var(--text-dim);white-space:normal;">' + esc(first) + '</td>' + noteCell('DUSEM', l.nama, '') + '</tr>';
       if (open){
         var mats = l.items.map(function(it){
           var q = pct(clamp01(it.aktual / it.plan));
@@ -640,10 +695,10 @@
   }
   function dsDownload(){
     var q = function(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
-    var lines = [['NO', 'STO', 'NAMA LOP', 'STATUS', 'NILAI', 'PROGRES %', 'MATERIAL (terpasang/kebutuhan)', 'DETAIL STATUS'].map(q).join(',')];
+    var lines = [['NO', 'STO', 'NAMA LOP', 'STATUS', 'SUBKON', 'PROGRES %', 'MATERIAL (terpasang/kebutuhan)', 'DETAIL STATUS'].map(q).join(',')];
     dsFiltered().forEach(function(l){
       var p = dsPct(l);
-      lines.push([l.no, l.sto, l.nama, l.status, l.nilai, p === null ? '' : pct(p),
+      lines.push([l.no, l.sto, l.nama, l.status, l.subkon, p === null ? '' : pct(p),
         l.items.map(function(it){ return it.des + ' ' + it.aktual + '/' + it.plan; }).join('; '), l.detail].map(q).join(','));
     });
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' })); a.download = 'QE_Dusem.csv'; a.click();
