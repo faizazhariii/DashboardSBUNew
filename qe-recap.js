@@ -630,6 +630,67 @@
     }).join('');
   }
 
+
+  /* ---------- Nama material yang mudah dibaca (kode designator -> artinya) ---------- */
+  var DS_NAMA = [
+    [/^AC-OF-SM-ADSS-(\d+)D?$/, function(m){ return 'Kabel udara ADSS ' + m[1] + ' core'; }, 'Kabel'],
+    [/^KABEL(?: ADSS)? (\d+)$/, function(m){ return 'Kabel FO ' + m[1] + ' core'; }, 'Kabel'],
+    [/^KU ADSS (\d+)$/, function(m){ return 'Kabel udara ADSS ' + m[1] + ' core'; }, 'Kabel'],
+    [/^BKR-KU-FO-([\d-]+)$/, function(m){ return 'Bongkar kabel udara FO ' + m[1].replace('-', '–') + ' core'; }, 'Relokasi (bongkar / pasang ulang)'],
+    [/^RGL-KU-FO-([\d-]+)$/, function(m){ return 'Regel (pasang ulang) kabel udara FO ' + m[1].replace('-', '–') + ' core'; }, 'Relokasi (bongkar / pasang ulang)'],
+    [/^PU-S(\d)\.0-/, function(m){ return 'Tiang besi ' + m[1] + ' m'; }, 'Tiang'],
+    [/^TIANG (\d+)$/, function(m){ return 'Tiang ' + m[1] + ' m'; }, 'Tiang'],
+    [/^GESER TIANG$/, function(){ return 'Geser tiang'; }, 'Tiang'],
+    [/^PT-TT-7$/, function(){ return 'Pengecatan tiang 7 / 9 m'; }, 'Tiang'],
+    [/^PC-TT-7\/9$/, function(){ return 'Pengecoran tiang 7 / 9 m'; }, 'Tiang'],
+    [/^PB-TT-7\/9$/, function(){ return 'Bongkar / geser / pasang kembali tiang 7 / 9 m'; }, 'Relokasi (bongkar / pasang ulang)'],
+    [/^PU-AS-SC$/, function(){ return 'Suspension clamp (aksesori tiang)'; }, 'Aksesori tiang'],
+    [/^PU-AS-HL$/, function(){ return 'Helical / preformed grip (aksesori tiang)'; }, 'Aksesori tiang'],
+    [/^PU-AS-DE/, function(){ return 'Dead-end clamp (aksesori tiang)'; }, 'Aksesori tiang'],
+    [/^STAINLESS[ -]BELT$/, function(){ return 'Stainless belt (pengikat tiang)'; }, 'Aksesori tiang'],
+    [/^SLACK-SUPP$/, function(){ return 'Slack support (cadangan kabel)'; }, 'Aksesori tiang'],
+    [/^SC-OF-SM-(\d+)$/, function(m){ return 'Closure sambungan kabel (s.d. ' + m[1] + ' core)'; }, 'Sambungan & terminasi'],
+    [/^CL$/, function(){ return 'Closure sambungan'; }, 'Sambungan & terminasi'],
+    [/^OS-SM-1$/, function(){ return 'Sambungan fusion (per core)'; }, 'Sambungan & terminasi'],
+    [/^OTB$/, function(){ return 'OTB (terminasi kabel)'; }, 'Sambungan & terminasi'],
+    [/^TC-SM-(\d+)$/, function(m){ return 'OTB ' + m[1] + ' core + terminasi'; }, 'Sambungan & terminasi'],
+    [/^TC-02-ODC$/, function(){ return 'Riser pipe pengaman kabel ke ODC'; }, 'Sambungan & terminasi'],
+    [/^DD-HDPE-40-1$/, function(){ return 'Pipa HDPE 40/33 mm (galian 1,5 m)'; }, 'Galian, pipa & handhole'],
+    [/^MH-HH(\d)$/, function(m){ return 'Handhole HH' + m[1]; }, 'Galian, pipa & handhole'],
+    [/^HH[ -]PIT/, function(){ return 'Handhole pit'; }, 'Galian, pipa & handhole'],
+    [/^G-ODC-C-(\d+)$/, function(m){ return 'Geser kabinet ODC ' + m[1] + ' core'; }, 'ODC / ODP'],
+    [/^ODC-C-(\d+)$/, function(m){ return 'Kabinet ODC ' + m[1] + ' core'; }, 'ODC / ODP'],
+    [/^ODC$/, function(){ return 'ODC (kabinet)'; }, 'ODC / ODP'],
+    [/^ODP/, function(){ return 'ODP'; }, 'ODC / ODP']
+  ];
+  var DS_GRUP = ['Kabel', 'Tiang', 'Aksesori tiang', 'Sambungan & terminasi', 'Galian, pipa & handhole', 'ODC / ODP', 'Relokasi (bongkar / pasang ulang)', 'Lainnya'];
+  function dsNamaMat(des){
+    var d = String(des || '').trim().toUpperCase();
+    for (var i = 0; i < DS_NAMA.length; i++){ var m = d.match(DS_NAMA[i][0]); if (m) return { nama: DS_NAMA[i][1](m), grup: DS_NAMA[i][2], kode: d }; }
+    var k = window.DESIGNATOR_KAMUS && window.DESIGNATOR_KAMUS[d];
+    return { nama: k ? k[0] : d, grup: 'Lainnya', kode: d };
+  }
+  function dsMatCellHtml(des){
+    var n = dsNamaMat(des);
+    return '<div style="font-weight:600;line-height:1.3;">' + esc(n.nama) + '</div>' + (n.nama.toUpperCase() !== n.kode ? '<div style="font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--text-dim,#7a8798);margin-top:1px;">' + esc(n.kode) + '</div>' : '');
+  }
+  /* panel progres material per LOP: dikelompokkan, nama jelas, kode kecil di bawahnya */
+  function dsMatPanel(l){
+    if (!l.items.length) return '<div style="color:var(--text-dim);font-size:13px;">Belum ada kebutuhan material.</div>';
+    var grp = {}; l.items.forEach(function(it){ var n = dsNamaMat(it.des); (grp[n.grup] = grp[n.grup] || []).push(it); });
+    return DS_GRUP.filter(function(g){ return grp[g]; }).map(function(g){
+      var arr = grp[g], sum = arr.reduce(function(a, it){ return a + clamp01(it.aktual / it.plan); }, 0) / arr.length;
+      return '<div style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--navy-2,#16406F);border-bottom:2px solid var(--line,#dde4ee);padding-bottom:3px;margin-bottom:2px;"><span>' + esc(g) + '</span><span>' + pct(sum) + '%</span></div>' +
+        arr.map(function(it){
+          var q = pct(clamp01(it.aktual / it.plan)), st = q >= 100 ? '<span style="color:#167A4B;font-weight:700;">✓ selesai</span>' : (q > 0 ? '<span style="color:#d69e2e;font-weight:700;">berjalan</span>' : '<span style="color:var(--text-dim);">belum mulai</span>');
+          return '<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:7px 0;border-bottom:1px solid var(--line,#eef1f6);text-align:left;">' +
+            '<div style="min-width:0;overflow-wrap:anywhere;">' + dsMatCellHtml(it.des) + '</div>' +
+            '<div style="text-align:right;white-space:nowrap;font-size:13px;"><b>' + nf(it.aktual) + '</b> / ' + nf(it.plan) + ' ' + esc(it.unit) + '</div>' +
+            '<div style="min-width:0;">' + bar(q, colorFor(q)) + '</div><div style="text-align:right;font-size:11.5px;">' + st + '</div></div>';
+        }).join('') + '</div>';
+    }).join('');
+  }
+
   function dsLabel(st){ return String(st || '').replace(/^\d+\s*/, '') || '—'; }
   function dsColor(st){
     var c = String(st).slice(0, 2);
@@ -738,7 +799,7 @@
     });
     return order.map(function(d){
       var x = m[d], p = x.plan ? Math.round(x.akt / x.plan * 100) : 0;
-      return '<tr><td class="name">' + esc(d) + '</td><td>' + esc(x.unit) + '</td><td>' + nf(x.plan) + '</td><td>' + nf(x.akt) + '</td><td>' + bar(p, colorFor(p)) + '</td><td>' + x.n + '</td></tr>';
+      return '<tr><td class="name" style="text-align:left;">' + dsMatCellHtml(d) + '</td><td>' + esc(x.unit) + '</td><td>' + nf(x.plan) + '</td><td>' + nf(x.akt) + '</td><td>' + bar(p, colorFor(p)) + '</td><td>' + x.n + '</td></tr>';
     }).join('') || '<tr><td colspan="6" style="text-align:center;padding:24px;">Belum ada kebutuhan material.</td></tr>';
   }
 
@@ -752,9 +813,9 @@
   }
   function dsLogHtml(t){
     return String(t || '').split('\n').map(function(x){ return x.trim().replace(/^"+|"+$/g, ''); }).filter(Boolean).map(function(x){
-      if (x.indexOf('\u25B8') === 0) return '<div style="padding:7px 0 3px;font-weight:700;color:var(--navy-2);">' + esc(x.slice(1).trim()) + '</div>';
+      if (x.indexOf('\u25B8') === 0) return '<div style="padding:10px 0 4px;margin-top:4px;font-weight:700;color:var(--navy-2);border-top:2px solid var(--line,#dde4ee);">' + esc(x.slice(1).trim()) + '</div>';
       var m = x.match(/^[\(\[]([^)\]]*)[\)\]]\s*(.*)$/);
-      return m ? '<div style="padding:3px 0;border-bottom:1px solid var(--line);"><b style="color:var(--navy-2);margin-right:6px;">' + esc(m[1]) + '</b>' + esc(m[2]) + '</div>' : '<div style="padding:3px 0;">' + esc(x) + '</div>';
+      return m ? '<div style="padding:5px 0;border-bottom:1px solid var(--line,#eef1f6);text-align:left;"><span style="display:inline-block;background:#e4eefa;color:#16406F;font-weight:700;font-size:11.5px;border-radius:5px;padding:1px 7px;margin-right:7px;">' + esc(m[1]) + '</span>' + esc(m[2]) + '</div>' : '<div style="padding:4px 0;text-align:left;">' + esc(x) + '</div>';
     }).join('') || '<span style="color:var(--text-dim);">Belum ada detail.</span>';
   }
   function dsRenderTable(){
@@ -770,14 +831,10 @@
         '<td style="min-width:150px;">' + (pp === null ? '<span style="color:var(--text-dim);font-size:12px;">hanya jasa</span>' : bar(pp, colorFor(pp))) + '</td>' +
         '<td class="l" style="font-size:12px;min-width:120px;">' + esc(l.subkon || '\u2014') + '</td><td class="l" style="min-width:240px;max-width:360px;font-size:12px;line-height:1.45;color:var(--text-dim);white-space:normal;">' + esc(first) + '</td>' + noteCell('DUSEM', l.nama, '') + '</tr>';
       if (open){
-        var mats = l.items.map(function(it){
-          var q = pct(clamp01(it.aktual / it.plan));
-          return '<tr><td>' + esc(it.des) + '</td><td>' + nf(it.aktual) + ' / ' + nf(it.plan) + ' ' + esc(it.unit) + '</td><td>' + bar(q, colorFor(q)) + '</td></tr>';
-        }).join('') || '<tr><td colspan="3" style="color:var(--text-dim);">Belum ada kebutuhan material.</td></tr>';
-        html += '<tr><td colspan="7" style="background:var(--panel-2,#f4f7fb);padding:14px 18px;">' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;">' +
-            '<div><div style="font-weight:700;margin-bottom:6px;">Progres Material</div><table class="mbb-report-table"><thead><tr><th>Material</th><th>Terpasang / Kebutuhan</th><th>Progres</th></tr></thead><tbody>' + mats + '</tbody></table></div>' +
-            '<div><div style="font-weight:700;margin-bottom:6px;">Riwayat Detail Progress</div><div style="font-size:12px;line-height:1.5;max-height:300px;overflow-y:auto;">' + dsLogHtml(l.detail) + '</div></div>' +
+        html += '<tr><td colspan="7" style="background:var(--panel-2,#f4f7fb);padding:16px 20px;text-align:left;white-space:normal;">' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:26px;text-align:left;">' +
+            '<div style="min-width:0;"><div style="font-weight:700;font-size:14px;margin-bottom:8px;">Progres Material <span style="font-weight:400;font-size:12px;color:var(--text-dim);">(terpasang / kebutuhan)</span></div>' + dsMatPanel(l) + '</div>' +
+            '<div style="min-width:0;"><div style="font-weight:700;font-size:14px;margin-bottom:8px;">Riwayat Detail Progress</div><div style="font-size:13px;line-height:1.55;max-height:420px;overflow-y:auto;overflow-wrap:anywhere;text-align:left;">' + dsLogHtml(l.detail) + '</div></div>' +
           '</div></td></tr>';
       }
     });
