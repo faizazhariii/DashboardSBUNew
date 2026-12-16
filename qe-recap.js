@@ -114,7 +114,14 @@
       '.qn-save{background:#16406F;color:#fff;}.qn-cancel{background:#e8eef6;color:#16406F;}.qn-st{font-size:11px;}' +
       '.ds-pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap;}' +
       '.ds-lop{font-weight:600;line-height:1.35;}.ds-sub{font-size:11px;color:var(--text-dim,#8a97a8);font-weight:400;}' +
-      '.ds-tbl td,.ds-tbl th{vertical-align:top;}.ds-tbl td.l,.ds-tbl th.l{text-align:left;}';
+      '.ds-tbl td,.ds-tbl th{vertical-align:top;}.ds-tbl td.l,.ds-tbl th.l{text-align:left;}' +
+      '.ds-tbl{font-size:13px;}.ds-tbl td{padding:9px 10px!important;}.ds-tbl thead th{position:sticky;top:0;z-index:2;}.ds-tbl tbody tr.ds-row:nth-child(4n+1){background:rgba(22,64,111,.025);}.ds-tbl tbody tr.ds-row:hover{background:rgba(22,64,111,.07);}' +
+      '.ds-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:6px;}' +
+      '.ds-col{background:#fff;border:1px solid var(--line,#dde4ee);border-top:4px solid var(--c,#999);border-radius:10px;padding:11px 13px 8px;min-width:0;}' +
+      '.ds-col h4{margin:0 0 7px;font-size:12.5px;letter-spacing:.04em;display:flex;justify-content:space-between;align-items:center;color:var(--c);}.ds-col h4 span{background:var(--c);color:#fff;border-radius:999px;padding:1px 9px;font-size:12px;}' +
+      '.ds-it{padding:7px 0;border-top:1px solid var(--line,#e6ebf2);font-size:13px;line-height:1.35;}.ds-it:first-of-type{border-top:0;}.ds-it b{font-weight:650;}.ds-it small{display:block;color:var(--text-dim,#7a8798);font-size:11.5px;margin-top:2px;}.ds-empty{color:var(--text-dim,#8a97a8);font-size:12px;padding:6px 0;}' +
+      '.ds-rep{margin-top:10px;background:#fff;border:1px solid var(--line,#dde4ee);border-radius:10px;padding:12px 14px;}.ds-rep pre{margin:8px 0 0;white-space:pre-wrap;font:13px/1.55 ui-monospace,Consolas,monospace;background:#f6f8fb;border-radius:8px;padding:12px 14px;max-height:420px;overflow:auto;}' +
+      '.ds-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;}.ds-bar label{display:flex;gap:5px;align-items:center;cursor:pointer;}.ds-bar button{border:0;border-radius:7px;background:#16406F;color:#fff;font-weight:600;font-size:12.5px;padding:6px 14px;cursor:pointer;}';
     document.head.appendChild(st);
   })();
 
@@ -544,6 +551,85 @@
     return dsParse(rows);
   }
 
+
+  /* ---------- Format laporan ringkas per tahap (siap salin) ---------- */
+  var DS_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  var DS_UP = { STO: 1, OLT: 1, PRA: 1, RAP: 1, KIS: 1, SET: 1, KPI: 1, ANR: 1, ANP: 1, ODC: 1, ODP: 1, CO: 1, UTI: 1, QE: 1, FE: 1 };
+  function dsShort(n){
+    var t = String(n || '').replace(/^QE UTI RELOKASI\s*/i, '').replace(/\s*AKIBAT PIPA GAS\s*$/i, '').trim().toLowerCase();
+    t = t.split(/\s+/).map(function(w){
+      var u = w.toUpperCase(); if (DS_UP[u]) return u; if (w === 'dan') return 'dan';
+      return w.charAt(0).toUpperCase() + w.slice(1);
+    }).join(' ');
+    return (t || String(n || '')).replace(/\bKamp\b/, 'Kampung').replace(/\bDist\b/, 'Distribusi');
+  }
+  function dsStage(l){
+    var c = String(l.status || '').slice(0, 2);
+    if (c === '08') return 'CLOSED';
+    if (c === '07') return 'FINISH INSTALASI';
+    if (c === '06') return 'INSTALASI';
+    if (c === '05' || c === '04' || c === '03') return 'PERIZINAN';
+    return dsLabel(l.status).toUpperCase();
+  }
+  var DS_STAGES = [['PERIZINAN', '#d69e2e'], ['INSTALASI', '#2b6cb0'], ['FINISH INSTALASI', '#0e8a7d'], ['CLOSED', '#167A4B']];
+  function dsKetDates(l){   /* tanggal "[15/12]" / "(15/12)" terbaru di semua Ket alpro */
+    var best = null, y = new Date().getFullYear();
+    l.alpros.forEach(function(a){
+      String(a.ket || '').replace(/[\[(]\s*(\d{1,2})\s*[\/.]+\s*(\d{1,2})\s*[\])]/g, function(m, d, mo){
+        var dt = new Date(y, +mo - 1, +d); if (!isNaN(dt) && (!best || dt > best)) best = dt; return m;
+      });
+    });
+    return best;
+  }
+  function dsFmtDate(d){ return d.getDate() + ' ' + DS_BLN[d.getMonth()] + ' ' + d.getFullYear(); }
+  function dsPlanCo(l){   /* "Plan CO 16 Des 2026 00:01 WIB" dari teks Ket (ambil yang paling akhir) */
+    var best = null, bestTxt = '', y = new Date().getFullYear();
+    l.alpros.forEach(function(a){
+      var m = String(a.ket || '').match(/PLAN\s+CO\s+(?:TANGGAL\s+)?(\d{1,2})(?:\s*-\s*(\d{1,2}))?\s*(?:\/\s*(\d{1,2})\s*\/\s*(\d{4})|([A-Za-z]{3,})\s+(\d{4})(?:\s+PKL\s+([\d:.]+)\s*WIB)?)/i);
+      if (!m) return;
+      var d = +(m[2] || m[1]), mo, yy;
+      if (m[3]){ mo = +m[3] - 1; yy = +m[4]; } else { var k = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'].indexOf(m[5].slice(0, 3).toLowerCase()); if (k < 0) return; mo = k; yy = +m[6]; }
+      var dt = new Date(yy || y, mo, d); if (isNaN(dt)) return;
+      var jam = m[7] ? ' ' + m[7].replace('.', ':') + ' WIB' : '';
+      if (!best || dt > best){ best = dt; bestTxt = 'Plan CO ' + (m[2] && m[3] ? m[1] + '-' : '') + dsFmtDate(dt) + jam; }
+    });
+    return bestTxt;
+  }
+  function dsGroups(){
+    var g = {}; DS_STAGES.forEach(function(s){ g[s[0]] = []; });
+    ds.lops.forEach(function(l){ var k = dsStage(l); (g[k] = g[k] || []).push(l); });
+    return g;
+  }
+  function dsReportText(withInfo){
+    var g = dsGroups(), out = [];
+    Object.keys(g).forEach(function(k){
+      if (!g[k].length) return;
+      var lines = [k];
+      g[k].forEach(function(l, i){
+        var info = '';
+        if (withInfo && k !== 'CLOSED'){
+          if (k === 'FINISH INSTALASI') info = dsPlanCo(l);
+          if (!info){ var d = dsKetDates(l); if (d) info = dsFmtDate(d); }
+        }
+        var nm = dsShort(l.nama) + (info ? (k === 'FINISH INSTALASI' && /^Plan CO/.test(info) ? ' - ' + info : ' (' + info + ')') : '');
+        lines.push(k === 'CLOSED' ? nm : (i + 1) + '. ' + nm);
+      });
+      out.push(lines.join('\n'));
+    });
+    return out.join('\n\n');
+  }
+  function dsBoardHtml(){
+    var g = dsGroups();
+    return DS_STAGES.concat(Object.keys(g).filter(function(k){ return !DS_STAGES.some(function(s){ return s[0] === k; }); }).map(function(k){ return [k, '#8a97a8']; })).map(function(sc){
+      var arr = g[sc[0]] || [];
+      return '<div class="ds-col" style="--c:' + sc[1] + ';"><h4>' + esc(sc[0]) + '<span>' + arr.length + '</span></h4>' +
+        (arr.length ? arr.map(function(l, i){
+          var p = dsPct(l), d = dsKetDates(l), co = sc[0] === 'FINISH INSTALASI' ? dsPlanCo(l) : '';
+          return '<div class="ds-it"><b>' + (i + 1) + '. ' + esc(dsShort(l.nama)) + '</b><small>' + [p === null ? 'hanya jasa' : 'material ' + pct(p) + '%', co, d ? 'update ' + dsFmtDate(d) : ''].filter(Boolean).map(esc).join(' · ') + '</small></div>';
+        }).join('') : '<div class="ds-empty">Tidak ada</div>') + '</div>';
+    }).join('');
+  }
+
   function dsLabel(st){ return String(st || '').replace(/^\d+\s*/, '') || '—'; }
   function dsColor(st){
     var c = String(st).slice(0, 2);
@@ -606,6 +692,8 @@
 
     $('dsBody').innerHTML =
       '<div class="kpi-row">' + kpiHtml(kpis) + '</div>' +
+      '<p class="section-title" style="margin:20px 0 6px;font-size:15px;">Posisi LOP per Tahap</p><div class="ds-board">' + dsBoardHtml() + '</div>' +
+      '<div class="ds-rep"><div class="ds-bar"><b>Format laporan (siap salin)</b><label><input type="checkbox" id="dsRepInfo" checked> sertakan tanggal update &amp; Plan CO</label><button type="button" id="dsRepCopy">Salin</button><span id="dsRepMsg" style="color:var(--text-dim);"></span></div><pre id="dsRepText"></pre></div>' +
       '<div style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:stretch;">' +
         '<div class="chart-card" style="max-width:100%;"><h3>Status LOP</h3><div class="canvas-wrap" style="height:' + Math.max(240, 40 + L.filter(function(l){ return l.items.length; }).length * 26) + 'px;"><canvas id="dsChartStatus"></canvas></div></div>' +
         '<div class="chart-card" style="grid-column:span 2;min-width:0;"><h3>Progres Material per LOP (%)</h3><div class="canvas-wrap" style="height:' + Math.max(240, 40 + L.filter(function(l){ return l.items.length; }).length * 26) + 'px;"><canvas id="dsChartLop"></canvas></div></div>' +
@@ -630,6 +718,12 @@
       [{ label: 'Progres (%)', data: pv, backgroundColor: pv.map(colorFor) }],
       { indexAxis: 'y', plugins: { legend: { display: false }, datalabels: { display: false } }, scales: { x: { beginAtZero: true, max: 100 } } });
 
+    var repDraw = function(){ $('dsRepText').textContent = dsReportText($('dsRepInfo').checked); };
+    $('dsRepInfo').onchange = repDraw; repDraw();
+    $('dsRepCopy').onclick = function(){
+      var t = $('dsRepText').textContent, ok = function(){ $('dsRepMsg').textContent = 'Tersalin \u2713'; setTimeout(function(){ $('dsRepMsg').textContent = ''; }, 2000); };
+      try { navigator.clipboard.writeText(t).then(ok, function(){ throw 0; }); } catch (e) { var r = document.createRange(); r.selectNodeContents($('dsRepText')); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); try { document.execCommand('copy'); ok(); } catch (e2) { $('dsRepMsg').textContent = 'Blok teks lalu salin manual'; } }
+    };
     ['dsSearch', 'dsFStatus', 'dsFSto'].forEach(function(id){ $(id).oninput = $(id).onchange = dsRenderTable; });
     dsRenderTable();
   }
