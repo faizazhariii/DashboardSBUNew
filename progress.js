@@ -49,8 +49,19 @@
   var fmt = function(n){ return n ? n.toLocaleString('id-ID') : '—'; };
   /* semua tahap bisa diupdate; isInst = khusus Instalasi / Finish Instalasi (dipakai untuk hitungan & permintaan BoQ) */
   var isInst = function(st){ var t = strip(st).toUpperCase(), m = String(st||'').match(/^\s*(\d+)/), n = m ? +m[1] : -1; return t === 'INSTALASI' || t === 'FINISH INSTALASI' || t === 'F. INSTALASI' || n === 5 || n === 6; };
-  var eligible = function(){ return true; };
-  var S = { kat:{}, katState:'', pe:null, witel:'', ihld:{}, ihldCols:[], ihldMats:{}, ihldDate:{}, ihldState:'', over:{}, akum:{}, plan:{}, planState:{}, showAll:false, cat:'JPP', prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
+  /* tahap yang masuk halaman ini (urut): Persiapan sampai Finish Instalasi */
+  var STG = [
+    { k:'PERSIAPAN', l:'Persiapan', c:'#6b7a90' }, { k:'AANWIJZING', l:'Aanwijzing', c:'#7c5cbf' }, { k:'DONE AANWIJZING', l:'Done Aanwijzing', c:'#4f6fd6' },
+    { k:'PERIZINAN', l:'Perizinan', c:'#d98a1a' }, { k:'MATDEL', l:'Matdel', c:'#c8581a' }, { k:'INSTALASI', l:'Instalasi', c:'#1f78b4' }, { k:'FINISH INSTALASI', l:'F. Instalasi', c:'#1f9d63' }
+  ];
+  var stageKey = function(st){
+    var t = String(st||'').replace(/^\s*\d+(?:\.\d+)*[\.\-\)]?\s*/, '').toUpperCase().replace(/\s+/g, ' ').trim();
+    if(/^DONE AAN/.test(t)) return 'DONE AANWIJZING'; if(/^AAN/.test(t)) return 'AANWIJZING'; if(/^PERSIAPAN/.test(t)) return 'PERSIAPAN'; if(/^PERIZINAN/.test(t)) return 'PERIZINAN'; if(/^MATDEL/.test(t)) return 'MATDEL';
+    if(/^(FINISH|F\.?) ?INSTALASI/.test(t)) return 'FINISH INSTALASI'; if(/^INSTALASI/.test(t)) return 'INSTALASI'; return null;
+  };
+  var stgOf = function(k){ return STG.filter(function(x){ return x.k === k; })[0]; };
+  var eligible = function(st){ return !!stageKey(st); };
+  var S = { kat:{}, katState:'', pe:null, witel:'', ihld:{}, ihldCols:[], ihldMats:{}, ihldDate:{}, ihldState:'', over:{}, akum:{}, plan:{}, planState:{}, showAll:false, stg:'', cat:'JPP', prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
   var esc = function(t){ return (t==null?'':String(t)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
   var strip = function(s){ return String(s||'').replace(/^\s*\d+(?:\.\d+)*[\.\-\)]?\s*/, '').trim() || String(s||''); };
   var api = function(){ return (PROGRESS_API_URL || ls(LS.url) || '').trim(); };   /* URL tertanam menang atas pengaturan lama di browser */
@@ -64,15 +75,16 @@
   }
   function distinct(arr){ return Array.from(new Set(arr.filter(Boolean))).sort(function(a,b){ return a.localeCompare(b,'id',{numeric:true}); }); }
   function inRegion(P, r){ var reg = (P.get(r,'REGION FMC') || '').toUpperCase(); return !reg || reg.indexOf('SUMBAGUT') >= 0; }
-  function list(){
+  function list(noStage){
     var P = PR[S.prog], q = S.q.toLowerCase(), out = [];
     P.rows().forEach(function(r){
       var id = P.get(r,'ID-IHLD'); if(!id || !inRegion(P, r)) return;
       var st = P.get(r,'Status'), ok = eligible(st);
-      if(!ok && !S.showAll) return;
+      if(!ok) return;
+      var sk = stageKey(st); if(!noStage && S.stg && sk !== S.stg) return;
       var wt = P.get(r,'AREA'); if(S.witel && wt !== S.witel) return;
       var br = P.get(r,'BRANCH FMC'); if(S.branch && br !== S.branch) return;
-      var o = { id:id, nama:P.get(r,'NAMA LOP'), br:br, sto:P.get(r,'STO'), st:st, sub:P.get(r,'SUB STATUS KONS'), komit:P.get(r,'KOMITMEN GOLIVE'), detail:P.get(r,'DETAIL STATUS'), mitra:P.get(r,'Mitra'), ok:ok };
+      var o = { id:id, nama:P.get(r,'NAMA LOP'), br:br, sto:P.get(r,'STO'), st:st, sub:P.get(r,'SUB STATUS KONS'), komit:P.get(r,'KOMITMEN GOLIVE'), detail:P.get(r,'DETAIL STATUS'), mitra:P.get(r,'Mitra'), ok:ok, sk:sk };
       o.days = daysSince(o.detail);
       var ov = (S.over[S.prog] || {})[id];
       if(ov && ov.waktu){ var dd = Math.floor((Date.now() - Date.parse(ov.waktu)) / 86400000); if(!isNaN(dd) && (o.days === null || dd < o.days)){ o.days = Math.max(dd, 0); o.ovr = true; } }
@@ -105,6 +117,9 @@
     '.pg-ro{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12px;margin:8px 0;padding:8px 10px;background:#f4f7fb;border-radius:8px}.pg-ro span:nth-child(odd){color:#5b6675}.pg-ro b{color:#0a2342;font-weight:600}.pg-mat{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}.pg-mat th{background:#0a2342;color:#fff;font-weight:600;padding:5px 6px;text-align:right;font-size:11px}.pg-mat th:first-child,.pg-mat td:first-child{text-align:left}.pg-mat td{padding:4px 6px;border-bottom:1px solid #edf0f4;text-align:right}.pg-mat input{width:78px;text-align:right;padding:4px 6px;font-size:12px}.pg-bar{height:5px;background:#e6ebf2;border-radius:3px;margin-top:3px;overflow:hidden}.pg-bar i{display:block;height:100%;background:#2e9e5b}.pg-lock{font-size:12px;color:#9a6200;background:#fff1d6;border-radius:8px;padding:8px 10px;margin-top:10px}'+
     ''+
     '.pg-note{font-size:12.5px;padding:7px 12px;border-radius:8px;margin:0 0 8px}.pg-note.ok{background:#e8f6ee;color:#1f6b42}.pg-note.warn{background:#fff4dc;color:#8a5a00}'+
+    '.pg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 12px}.pg-kpi{background:#fff;border:1px solid #e1e6ee;border-radius:12px;padding:11px 14px;border-top:3px solid var(--c,#0a2342);cursor:default}.pg-kpi.clk{cursor:pointer}.pg-kpi.clk:hover{box-shadow:0 2px 8px rgba(10,35,66,.12)}.pg-kpi b{display:block;font-size:26px;line-height:1.1;color:var(--c,#0a2342);font-variant-numeric:tabular-nums}.pg-kpi span{font-size:11.5px;color:#5b6675;font-weight:600;letter-spacing:.02em}'+
+    '.pg-stgs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.pg-stg{display:flex;align-items:center;gap:8px;border:1px solid #d5dbe5;background:#fff;border-radius:10px;padding:7px 12px;cursor:pointer;font:600 12.5px inherit;font-family:inherit;color:#334155;border-left:4px solid var(--c,#0a2342)}.pg-stg i{font-style:normal;background:#eef1f6;border-radius:99px;padding:1px 9px;font-size:12px;color:#0a2342;font-variant-numeric:tabular-nums}.pg-stg:hover{background:#f4f7fb}.pg-stg.on{background:var(--c,#0a2342);color:#fff;border-color:var(--c,#0a2342)}.pg-stg.on i{background:rgba(255,255,255,.25);color:#fff}.pg-stg.zero{opacity:.5}'+
+    '.pg-item{border-left:4px solid var(--c,transparent)}.pg-pill.sg{background:var(--c);color:#fff}'+
     '@media(max-width:900px){.pg-grid{grid-template-columns:1fr}.pg-form{position:static}}</style>';
 
 
@@ -124,10 +139,18 @@
     var wts = distinct(all.map(function(r){ return inRegion(P, r) ? P.get(r,'AREA') : ''; }));
     var brs = distinct(all.map(function(r){ return inRegion(P, r) && (!S.witel || P.get(r,'AREA') === S.witel) ? P.get(r,'BRANCH FMC') : ''; }));
     var nIns = 0, nFin = 0; all.forEach(function(r){ if(!P.get(r,'ID-IHLD') || !inRegion(P, r)) return; var t = strip(P.get(r,'Status')).toUpperCase(); if(!isInst(P.get(r,'Status'))) return; if(t === 'INSTALASI' || /^\s*5\b/.test(P.get(r,'Status'))) nIns++; else nFin++; });
+    var base = list(true), cnt = {}; base.forEach(function(o){ cnt[o.sk] = (cnt[o.sk] || 0) + 1; });
+    var late = base.filter(function(o){ return o.days === null || o.days > 7; }).length, fresh = base.filter(function(o){ return o.days !== null && o.days <= 3; }).length;
+    var kpis = '<div class="pg-kpis">' +
+      '<div class="pg-kpi clk" data-act="all" style="--c:#0a2342"><b>'+base.length+'</b><span>Total LoP</span></div>' +
+      '<div class="pg-kpi" style="--c:#1f9d63"><b>'+fresh+'</b><span>Update ≤ 3 hari</span></div>' +
+      '<div class="pg-kpi clk" data-act="late" style="--c:#c8102e"><b>'+late+'</b><span>Belum update > 7 hari (klik untuk filter)</span></div>' +
+      '<div class="pg-kpi" style="--c:#1f78b4"><b>'+((cnt.INSTALASI||0)+(cnt['FINISH INSTALASI']||0))+'</b><span>Instalasi + F. Instalasi</span></div></div>';
+    var chips = '<div class="pg-stgs"><button type="button" class="pg-stg'+(S.stg?'':' on')+'" data-k="">Semua tahap <i>'+base.length+'</i></button>' + STG.map(function(x){ return '<button type="button" class="pg-stg'+(S.stg===x.k?' on':'')+((cnt[x.k]||0)?'':' zero')+'" data-k="'+x.k+'" style="--c:'+x.c+'">'+x.l+' <i>'+(cnt[x.k]||0)+'</i></button>'; }).join('') + '</div>';
     var ak = api();
     if(!document.getElementById('pgCss')) document.head.insertAdjacentHTML('beforeend', CSS);
     host.innerHTML =
-      '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Progres Deployment · LoP · '+S.cat+'</p><p class="section-desc" style="margin:0 0 6px;">Status mengikuti sheet sumber (hanya tampil). Update bisa diisi untuk <b>semua tahap</b> (Perizinan, Matdel, Instalasi, Finish Instalasi, dst.). Sekarang: Instalasi ('+nIns+'), Finish Instalasi ('+nFin+').</p>' + ihldNote(all, P) +
+      '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Progres Deployment · LoP · '+S.cat+'</p><p class="section-desc" style="margin:0 0 4px;">Tahap Persiapan sampai Finish Instalasi. Status mengikuti sheet sumber (hanya tampil). Pilih tahap, klik LoP, lalu isi update.</p>' + kpis + chips + ihldNote(all, P) +
       '<div class="pg-bar2">' + (S.cat === 'JPP' ? '<div class="pg-fl"><span>Program</span><select id="pgProg">' + ['TA','FH','MAI'].filter(function(k){ return PR[k] && !PR[k].hidden; }).map(function(k){ return '<option value="'+k+'"'+(S.prog===k?' selected':'')+'>'+PR[k].label+'</option>'; }).join('') + '</select></div>' : '') +
       (wts.length ? '<div class="pg-fl"><span>Witel</span><select id="pgWt"><option value="">Semua</option>'+wts.map(function(b){ return '<option'+(b===S.witel?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' : '') +
       '<div class="pg-fl"><span>Branch</span><select id="pgBr"><option value="">Semua</option>'+brs.map(function(b){ return '<option'+(b===S.branch?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' +
@@ -137,7 +160,7 @@
       '<div id="pgCfgBox" style="display:none;" class="pg-msg info"><b>Koneksi penyimpanan</b><br>URL Apps Script (/exec) dari ProgressAPI.gs:<input id="pgUrl" value="'+esc(ls(LS.url) || PROGRESS_API_URL)+'" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"> PIN (kalau diset):<input id="pgPin" type="password" value="'+esc(ls(LS.pin))+'" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"><button type="button" class="download-btn" id="pgCfgSave" style="margin-top:4px;">Simpan pengaturan</button></div>' +
       (all.length ? '' : '<div class="state-msg"><p>Data '+P.label+' belum termuat. '+(S.prog==='MAI'?'Memuat…':'Buka halaman '+P.label+' dulu, atau tunggu sebentar.')+'</p></div>') +
       '<div class="pg-grid"><div class="pg-list" id="pgList">' + (items.slice(0, 150).map(function(o){
-        return '<div class="pg-item'+(S.sel===o.id?' on':'')+'" data-id="'+esc(o.id)+'"><div class="pg-id">'+esc(o.id)+' · '+esc(o.br)+(o.sto?' · '+esc(o.sto):'')+'</div><div class="pg-nm">'+esc(o.nama)+'</div><div class="pg-sub"><span class="pg-pill st">'+esc(strip(o.st)||'—')+'</span>'+(o.ok ? agePill(o) : '<span class="pg-pill warn">tidak bisa diupdate</span>')+(o.ovr?'<span class="pg-pill st" title="Ada update dari dashboard">via dashboard</span>':'')+(o.komit?'<span>GL: '+esc(o.komit)+'</span>':'')+'</div></div>'; }).join('') || '<div class="pg-item" style="cursor:default;color:#5b6675;">Tidak ada LoP tahap Instalasi / Finish Instalasi yang cocok.</div>') + (items.length > 150 ? '<div class="pg-item" style="cursor:default;color:#5b6675;">… +'+(items.length-150)+' lagi, persempit dengan filter/cari.</div>' : '') + '</div>' +
+        var sg = stgOf(o.sk) || {}; return '<div class="pg-item'+(S.sel===o.id?' on':'')+'" data-id="'+esc(o.id)+'" style="--c:'+(sg.c||'transparent')+'"><div class="pg-id">'+esc(o.id)+' · '+esc(o.br)+(o.sto?' · '+esc(o.sto):'')+'</div><div class="pg-nm">'+esc(o.nama)+'</div><div class="pg-sub"><span class="pg-pill sg">'+esc(sg.l || strip(o.st) || '—')+'</span>'+agePill(o)+(o.ovr?'<span class="pg-pill st" title="Ada update dari dashboard">via dashboard</span>':'')+(o.komit?'<span>GL: '+esc(o.komit)+'</span>':'')+'</div></div>'; }).join('') || '<div class="pg-item" style="cursor:default;color:#5b6675;">Tidak ada LoP yang cocok dengan filter ini.</div>') + (items.length > 150 ? '<div class="pg-item" style="cursor:default;color:#5b6675;">… +'+(items.length-150)+' lagi, persempit dengan filter/cari.</div>' : '') + '</div>' +
       '<div class="pg-form" id="pgForm">' + formHtml(all, P) + '</div></div></div>';
     bind(host, P, all);
     host.setAttribute('data-sel', S.sel || '');
@@ -153,7 +176,7 @@
     var head = '<div class="pg-id">'+esc(S.sel)+' · '+esc(P.get(r,'BRANCH FMC'))+' · '+esc(P.get(r,'STO'))+'</div><div class="pg-nm" style="font-size:15px;">'+esc(P.get(r,'NAMA LOP'))+'</div>' +
       '<div class="pg-ro"><span>Status</span><b>'+esc(st||'—')+'</b><span>Sub Status</span><b>'+esc(P.get(r,'SUB STATUS KONS')||'—')+'</b><span>Komitmen GL</span><b>'+esc(P.get(r,'KOMITMEN GOLIVE')||'—')+'</b>'+(P.get(r,'Mitra')?'<span>Mitra</span><b>'+esc(P.get(r,'Mitra'))+'</b>':'')+(P.get(r,'PORT PLAN')?'<span>Port plan</span><b>'+esc(P.get(r,'PORT PLAN'))+'</b>':'')+'</div>' +
       '<div class="pg-cur" title="'+esc(cur)+'">'+esc(cur.slice(0,380) || '(belum ada detail status)')+'</div>';
-    if(!ok) return head + '<div class="pg-lock">Update hanya bisa diisi untuk LoP tahap <b>Instalasi</b> atau <b>Finish Instalasi</b>. Status LoP ini: '+esc(strip(st)||'—')+'.</div>';
+    if(!ok) return head + '<div class="pg-lock">Halaman ini hanya untuk tahap Persiapan sampai Finish Instalasi. Status LoP ini: '+esc(strip(st)||'—')+'.</div>';
     var planNote = fromIhld ? '' : (S.planState[S.prog] === 'loading' ? 'memuat plan…' : (S.prog === 'TA' || S.prog === 'FH' ? (plan ? '' : 'plan material tidak ditemukan untuk LoP ini') : 'plan material belum tersedia untuk ' + PR[S.prog].label));
     var planSrc = fromIhld ? 'Plan dari desain iHLD' + (S.ihldDate[S.sel] ? ' (BoQ diambil ' + S.ihldDate[S.sel] + ')' : '') : '';
     if(S.pe && S.pe.id === S.sel) return head + peHtml();
@@ -231,6 +254,8 @@
   function bind(host, P, all){
     var $ = function(id){ return document.getElementById(id); };
     if($('pgProg')) $('pgProg').onchange = function(){ S.prog = this.value; S.sel = null; S.witel = ''; S.branch = ''; S.msg = ''; if(PR[S.prog].open) PR[S.prog].open(); setTimeout(autoPrio, 3500); loadOver(); loadPlan(); render(); if(PR[S.prog].open) setTimeout(render, 2500); };
+    host.querySelectorAll('.pg-stg').forEach(function(b){ b.onclick = function(){ S.stg = b.dataset.k; S.sel = null; render(); }; });
+    host.querySelectorAll('.pg-kpi.clk').forEach(function(b){ b.onclick = function(){ if(b.dataset.act === 'all'){ S.stg = ''; S.stale = 0; S.q = ''; } else { S.stale = 7; } render(); }; });
     $('pgBr').onchange = function(){ S.branch = this.value; render(); };
     if($('pgWt')) $('pgWt').onchange = function(){ S.witel = this.value; S.branch = ''; render(); };
     $('pgStale').onchange = function(){ S.stale = +this.value; render(); };
@@ -325,5 +350,5 @@
       ['pgDet'].concat(mats().map(function(m){ return 'pgM_' + m.k; })).forEach(function(id){ var e = document.getElementById(id); if(e) e.value = ''; });
     }).catch(function(e){ S.busy = false; setMsg('Gagal menyimpan: ' + e.message + '. Isianmu masih ada, bisa disalin dulu.', 'err'); render(); });
   }
-  window.progOpen = function(cat){ if(cat){ S.cat = cat; if(cat === 'HEM' || cat === 'OLO') S.prog = cat; else if(cat === 'JPP' && ['TA','FH','MAI'].indexOf(S.prog) < 0) S.prog = 'TA'; S.sel = null; S.witel = ''; S.branch = ''; S.msg = ''; if(PR[S.prog] && PR[S.prog].open) PR[S.prog].open(); } render(); loadOver(); loadPlan(); loadIhld(); loadKatalog(); setTimeout(autoPrio, 3500); };
+  window.progOpen = function(cat){ if(cat){ S.cat = cat; S.stg = ''; if(cat === 'HEM' || cat === 'OLO') S.prog = cat; else if(cat === 'JPP' && ['TA','FH','MAI'].indexOf(S.prog) < 0) S.prog = 'TA'; S.sel = null; S.witel = ''; S.branch = ''; S.msg = ''; if(PR[S.prog] && PR[S.prog].open) PR[S.prog].open(); } render(); loadOver(); loadPlan(); loadIhld(); loadKatalog(); setTimeout(autoPrio, 3500); };
 })();
