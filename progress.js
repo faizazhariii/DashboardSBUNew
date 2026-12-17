@@ -49,15 +49,20 @@
   var fmt = function(n){ return n ? n.toLocaleString('id-ID') : '—'; };
   /* semua tahap bisa diupdate; isInst = khusus Instalasi / Finish Instalasi (dipakai untuk hitungan & permintaan BoQ) */
   var isInst = function(st){ var t = strip(st).toUpperCase(), m = String(st||'').match(/^\s*(\d+)/), n = m ? +m[1] : -1; return t === 'INSTALASI' || t === 'FINISH INSTALASI' || t === 'F. INSTALASI' || n === 5 || n === 6; };
-  /* tahap yang masuk halaman ini (urut): Persiapan sampai Finish Instalasi */
+  /* semua tahap LoP (urut); status yang tak dikenal masuk 'Lainnya' */
   var STG = [
     { k:'PERSIAPAN', l:'Persiapan', c:'#6b7a90' }, { k:'AANWIJZING', l:'Aanwijzing', c:'#7c5cbf' }, { k:'DONE AANWIJZING', l:'Done Aanwijzing', c:'#4f6fd6' },
-    { k:'PERIZINAN', l:'Perizinan', c:'#d98a1a' }, { k:'MATDEL', l:'Matdel', c:'#c8581a' }, { k:'INSTALASI', l:'Instalasi', c:'#1f78b4' }, { k:'FINISH INSTALASI', l:'F. Instalasi', c:'#1f9d63' }
+    { k:'PERIZINAN', l:'Perizinan', c:'#d98a1a' }, { k:'MATDEL', l:'Matdel', c:'#c8581a' }, { k:'INSTALASI', l:'Instalasi', c:'#1f78b4' }, { k:'FINISH INSTALASI', l:'F. Instalasi', c:'#1f9d63' },
+    { k:'GOLIVE', l:'Golive', c:'#0e7c86' }, { k:'UJI TERIMA', l:'Uji Terima', c:'#2a9d8f' }, { k:'HOLD', l:'Hold', c:'#8d6e63' },
+    { k:'DROP', l:'Drop', c:'#b42318' }, { k:'PROPOSED DROP', l:'Proposed Drop', c:'#d4574a' }, { k:'APPROVED DROP', l:'Approved Drop', c:'#8a1c1c' },
+    { k:'BISA PT1', l:'Bisa PT1', c:'#5b6fd0' }, { k:'LAINNYA', l:'Lainnya', c:'#8992a8' }
   ];
   var stageKey = function(st){
     var t = String(st||'').replace(/^\s*\d+(?:\.\d+)*[\.\-\)]?\s*/, '').toUpperCase().replace(/\s+/g, ' ').trim();
     if(/^DONE AAN/.test(t)) return 'DONE AANWIJZING'; if(/^AAN/.test(t)) return 'AANWIJZING'; if(/^PERSIAPAN/.test(t)) return 'PERSIAPAN'; if(/^PERIZINAN/.test(t)) return 'PERIZINAN'; if(/^MATDEL/.test(t)) return 'MATDEL';
-    if(/^(FINISH|F\.?) ?INSTALASI/.test(t)) return 'FINISH INSTALASI'; if(/^INSTALASI/.test(t)) return 'INSTALASI'; return null;
+    if(/^(FINISH|F\.?) ?INSTALASI/.test(t)) return 'FINISH INSTALASI'; if(/^INSTALASI/.test(t)) return 'INSTALASI';
+    if(/^PROPOSED DROP/.test(t)) return 'PROPOSED DROP'; if(/^APPROVED DROP/.test(t)) return 'APPROVED DROP'; if(/^DROP/.test(t)) return 'DROP'; if(/^HOLD/.test(t)) return 'HOLD';
+    if(/^GO ?LIVE/.test(t)) return 'GOLIVE'; if(/^UJI TERIMA/.test(t)) return 'UJI TERIMA'; if(/^BISA PT ?1/.test(t)) return 'BISA PT1'; return 'LAINNYA';
   };
   var stgOf = function(k){ return STG.filter(function(x){ return x.k === k; })[0]; };
   var eligible = function(st){ return !!stageKey(st); };
@@ -150,7 +155,7 @@
     var ak = api();
     if(!document.getElementById('pgCss')) document.head.insertAdjacentHTML('beforeend', CSS);
     host.innerHTML =
-      '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Progres Deployment · LoP · '+S.cat+'</p><p class="section-desc" style="margin:0 0 4px;">Tahap Persiapan sampai Finish Instalasi. Status mengikuti sheet sumber (hanya tampil). Pilih tahap, klik LoP, lalu isi update.</p>' + kpis + chips + ihldNote(all, P) +
+      '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Progres Deployment · LoP · '+S.cat+'</p><p class="section-desc" style="margin:0 0 4px;">Semua tahap LoP. Status mengikuti sheet sumber (hanya tampil). Pilih tahap, klik LoP, lalu isi update.</p>' + kpis + chips + ihldNote(all, P) +
       '<div class="pg-bar2">' + (S.cat === 'JPP' ? '<div class="pg-fl"><span>Program</span><select id="pgProg">' + ['TA','FH','MAI'].filter(function(k){ return PR[k] && !PR[k].hidden; }).map(function(k){ return '<option value="'+k+'"'+(S.prog===k?' selected':'')+'>'+PR[k].label+'</option>'; }).join('') + '</select></div>' : '') +
       (wts.length ? '<div class="pg-fl"><span>Witel</span><select id="pgWt"><option value="">Semua</option>'+wts.map(function(b){ return '<option'+(b===S.witel?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' : '') +
       '<div class="pg-fl"><span>Branch</span><select id="pgBr"><option value="">Semua</option>'+brs.map(function(b){ return '<option'+(b===S.branch?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' +
@@ -176,7 +181,7 @@
     var head = '<div class="pg-id">'+esc(S.sel)+' · '+esc(P.get(r,'BRANCH FMC'))+' · '+esc(P.get(r,'STO'))+'</div><div class="pg-nm" style="font-size:15px;">'+esc(P.get(r,'NAMA LOP'))+'</div>' +
       '<div class="pg-ro"><span>Status</span><b>'+esc(st||'—')+'</b><span>Sub Status</span><b>'+esc(P.get(r,'SUB STATUS KONS')||'—')+'</b><span>Komitmen GL</span><b>'+esc(P.get(r,'KOMITMEN GOLIVE')||'—')+'</b>'+(P.get(r,'Mitra')?'<span>Mitra</span><b>'+esc(P.get(r,'Mitra'))+'</b>':'')+(P.get(r,'PORT PLAN')?'<span>Port plan</span><b>'+esc(P.get(r,'PORT PLAN'))+'</b>':'')+'</div>' +
       '<div class="pg-cur" title="'+esc(cur)+'">'+esc(cur.slice(0,380) || '(belum ada detail status)')+'</div>';
-    if(!ok) return head + '<div class="pg-lock">Halaman ini hanya untuk tahap Persiapan sampai Finish Instalasi. Status LoP ini: '+esc(strip(st)||'—')+'.</div>';
+    if(!ok) return head + '<div class="pg-lock"> Status LoP ini: '+esc(strip(st)||'—')+'.</div>';
     var planNote = fromIhld ? '' : (S.planState[S.prog] === 'loading' ? 'memuat plan…' : (S.prog === 'TA' || S.prog === 'FH' ? (plan ? '' : 'plan material tidak ditemukan untuk LoP ini') : 'plan material belum tersedia untuk ' + PR[S.prog].label));
     var planSrc = fromIhld ? 'Plan dari desain iHLD' + (S.ihldDate[S.sel] ? ' (BoQ diambil ' + S.ihldDate[S.sel] + ')' : '') : '';
     if(S.pe && S.pe.id === S.sel) return head + peHtml();
