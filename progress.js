@@ -47,8 +47,9 @@
   var PLAN_GID = { TA:'1649562984' }, PLAN_SHEET = '1PGH5LCx2zyFn2ps8J9kJ93tc6KjnLc1Hof1F2SB8DBM';
   var num = function(v){ var n = parseFloat(String(v||'').replace(/[^\d.,-]/g,'').replace(/\./g,'').replace(',','.')); return isNaN(n) ? 0 : n; };
   var fmt = function(n){ return n ? n.toLocaleString('id-ID') : '—'; };
-  /* hanya LoP tahap Instalasi (5) dan Finish Instalasi / F. Instalasi (6) yang bisa diupdate */
-  var eligible = function(st){ var t = strip(st).toUpperCase(), m = String(st||'').match(/^\s*(\d+)/), n = m ? +m[1] : -1; return t === 'INSTALASI' || t === 'FINISH INSTALASI' || t === 'F. INSTALASI' || n === 5 || n === 6; };
+  /* semua tahap bisa diupdate; isInst = khusus Instalasi / Finish Instalasi (dipakai untuk hitungan & permintaan BoQ) */
+  var isInst = function(st){ var t = strip(st).toUpperCase(), m = String(st||'').match(/^\s*(\d+)/), n = m ? +m[1] : -1; return t === 'INSTALASI' || t === 'FINISH INSTALASI' || t === 'F. INSTALASI' || n === 5 || n === 6; };
+  var eligible = function(){ return true; };
   var S = { kat:{}, katState:'', pe:null, witel:'', ihld:{}, ihldCols:[], ihldMats:{}, ihldDate:{}, ihldState:'', over:{}, akum:{}, plan:{}, planState:{}, showAll:false, prog:'TA', q:'', branch:'', onlyOpen:true, stale:0, sel:null, saved:{}, hist:{}, msg:'', busy:false };
   var esc = function(t){ return (t==null?'':String(t)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
   var strip = function(s){ return String(s||'').replace(/^\s*\d+(?:\.\d+)*[\.\-\)]?\s*/, '').trim() || String(s||''); };
@@ -110,7 +111,7 @@
   function ihldNote(all, P){
     if(S.ihldState !== 'ok') return S.ihldState === 'err' ? '<div class="pg-note warn">Plan iHLD belum bisa dimuat (tab PLAN_IHLD). Memakai plan dari sheet.</div>' : '';
     var tot = 0, miss = 0, missEl = 0, elig = 0;
-    all.forEach(function(r){ var id = P.get(r,'ID-IHLD'); if(!id || !inRegion(P, r)) return; tot++; var has = !!S.ihld[id], el = eligible(P.get(r,'Status')); if(el) elig++; if(!has){ miss++; if(el) missEl++; } });
+    all.forEach(function(r){ var id = P.get(r,'ID-IHLD'); if(!id || !inRegion(P, r)) return; tot++; var has = !!S.ihld[id], el = isInst(P.get(r,'Status')); if(el) elig++; if(!has){ miss++; if(el) missEl++; } });
     if(!tot) return '';
     if(!miss) return '<div class="pg-note ok">Plan semua ' + tot + ' LoP sudah sesuai desain iHLD.</div>';
     return '<div class="pg-note warn"><b>' + missEl + '</b> dari ' + elig + ' LoP Instalasi / Finish Instalasi belum ada BoQ iHLD (total ' + miss + ' dari ' + tot + ' LoP). Jalankan Sinkron BoQ/KML di iHLD.</div>';
@@ -121,17 +122,16 @@
     var P = PR[S.prog], all = P.rows(), items = list();
     var wts = distinct(all.map(function(r){ return inRegion(P, r) ? P.get(r,'AREA') : ''; }));
     var brs = distinct(all.map(function(r){ return inRegion(P, r) && (!S.witel || P.get(r,'AREA') === S.witel) ? P.get(r,'BRANCH FMC') : ''; }));
-    var nIns = 0, nFin = 0; all.forEach(function(r){ if(!P.get(r,'ID-IHLD') || !inRegion(P, r)) return; var t = strip(P.get(r,'Status')).toUpperCase(); if(!eligible(P.get(r,'Status'))) return; if(t === 'INSTALASI' || /^\s*5\b/.test(P.get(r,'Status'))) nIns++; else nFin++; });
+    var nIns = 0, nFin = 0; all.forEach(function(r){ if(!P.get(r,'ID-IHLD') || !inRegion(P, r)) return; var t = strip(P.get(r,'Status')).toUpperCase(); if(!isInst(P.get(r,'Status'))) return; if(t === 'INSTALASI' || /^\s*5\b/.test(P.get(r,'Status'))) nIns++; else nFin++; });
     var ak = api();
     if(!document.getElementById('pgCss')) document.head.insertAdjacentHTML('beforeend', CSS);
     host.innerHTML =
-      '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Update Progress LoP</p><p class="section-desc" style="margin:0 0 6px;">Status mengikuti sheet sumber (hanya tampil). Update bisa diisi untuk LoP tahap <b>Instalasi</b> ('+nIns+') dan <b>Finish Instalasi</b> ('+nFin+').</p>' + ihldNote(all, P) +
+      '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Update Progress LoP</p><p class="section-desc" style="margin:0 0 6px;">Status mengikuti sheet sumber (hanya tampil). Update bisa diisi untuk <b>semua tahap</b> (Perizinan, Matdel, Instalasi, Finish Instalasi, dst.). Sekarang: Instalasi ('+nIns+'), Finish Instalasi ('+nFin+').</p>' + ihldNote(all, P) +
       '<div class="pg-bar2"><div class="pg-fl"><span>Tematik</span><select id="pgProg">' + Object.keys(PR).filter(function(k){ return !PR[k].hidden; }).map(function(k){ return '<option value="'+k+'"'+(S.prog===k?' selected':'')+'>'+PR[k].label+'</option>'; }).join('') + '</select></div>' +
       (wts.length ? '<div class="pg-fl"><span>Witel</span><select id="pgWt"><option value="">Semua</option>'+wts.map(function(b){ return '<option'+(b===S.witel?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' : '') +
       '<div class="pg-fl"><span>Branch</span><select id="pgBr"><option value="">Semua</option>'+brs.map(function(b){ return '<option'+(b===S.branch?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' +
       '<div class="pg-fl"><span>Umur update</span><select id="pgStale">'+[[0,'Semua LoP'],[3,'> 3 hari'],[7,'> 7 hari'],[14,'> 14 hari']].map(function(x){ return '<option value="'+x[0]+'"'+(S.stale==x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></div>' +
       '<div class="pg-fl pg-q"><span>Cari</span><input type="text" id="pgQ" placeholder="ID / nama / STO…" value="'+esc(S.q)+'"></div>' +
-      '<label class="pg-chk"><input type="checkbox" id="pgAll"'+(S.showAll?' checked':'')+'> Semua status <em>(lihat saja)</em></label>' +
       '<div class="pg-end"><span class="pg-cnt"><b>'+items.length+'</b> LoP</span>'+(ak?'':'<button type="button" class="pg-cfg" id="pgCfg">Hubungkan penyimpanan ⚠</button>')+'</div></div>' +
       '<div id="pgCfgBox" style="display:none;" class="pg-msg info"><b>Koneksi penyimpanan</b><br>URL Apps Script (/exec) dari ProgressAPI.gs:<input id="pgUrl" value="'+esc(ls(LS.url) || PROGRESS_API_URL)+'" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"> PIN (kalau diset):<input id="pgPin" type="password" value="'+esc(ls(LS.pin))+'" style="width:100%;box-sizing:border-box;margin:4px 0;padding:6px;"><button type="button" class="download-btn" id="pgCfgSave" style="margin-top:4px;">Simpan pengaturan</button></div>' +
       (all.length ? '' : '<div class="state-msg"><p>Data '+P.label+' belum termuat. '+(S.prog==='MAI'?'Memuat…':'Buka halaman '+P.label+' dulu, atau tunggu sebentar.')+'</p></div>') +
@@ -177,7 +177,7 @@
   }
   function autoPrio(){   /* sekali per hari per tematik: LoP Instalasi / Finish Instalasi minta BoQ terbaru */
     var P = PR[S.prog], key = 'planPrio_' + S.prog, day = new Date().toDateString(); if(ls(key) === day) return;
-    var ids = P.rows().filter(function(r){ return inRegion(P, r) && eligible(P.get(r,'Status')) && P.get(r,'ID-IHLD'); }).map(function(r){ return P.get(r,'ID-IHLD'); });
+    var ids = P.rows().filter(function(r){ return inRegion(P, r) && isInst(P.get(r,'Status')) && P.get(r,'ID-IHLD'); }).map(function(r){ return P.get(r,'ID-IHLD'); });
     if(!ids.length) return; try{ localStorage.setItem(key, day); }catch(e){}
     sendPrio(ids);
   }
@@ -233,7 +233,6 @@
     $('pgBr').onchange = function(){ S.branch = this.value; render(); };
     if($('pgWt')) $('pgWt').onchange = function(){ S.witel = this.value; S.branch = ''; render(); };
     $('pgStale').onchange = function(){ S.stale = +this.value; render(); };
-    $('pgAll').onchange = function(){ S.showAll = this.checked; render(); };
     $('pgQ').oninput = function(){ S.q = this.value; var p = this.selectionStart; render(); var n = $('pgQ'); n.focus(); try{ n.setSelectionRange(p,p); }catch(e){} };
     var togCfg = function(){ var b = $('pgCfgBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
     if($('pgCfg')) $('pgCfg').onclick = togCfg;
