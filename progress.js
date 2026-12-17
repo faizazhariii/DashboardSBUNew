@@ -10,8 +10,8 @@
   var MAP_HEM = { 'ID-IHLD':'IHLD', 'NAMA LOP':'NAMA LOP', 'Status':'Progress Lapangan', 'SUB STATUS KONS':'Sub Status', 'DETAIL STATUS':'Detail Progres', 'KOMITMEN GOLIVE':'Komitmen Golive', 'BRANCH FMC':'DISTRICT', 'AREA':'WITEL', 'STO':'STO', 'Mitra':'Mitra' };
   var MAP_OLO = { 'ID-IHLD':'IHLD', 'NAMA LOP':'NAMA PROYEK', 'Status':'Progress Lapangan', 'SUB STATUS KONS':'Sub Status', 'DETAIL STATUS':'Detail Progres', 'KOMITMEN GOLIVE':'Komitmen Golive', 'BRANCH FMC':'DISTRICT', 'AREA':'WITEL', 'STO':'STO', 'Mitra':'Mitra' };
   var PR = {
-    TA:  { label:'PT3 TA', rows:function(){ return typeof pt3Rows !== 'undefined' ? pt3Rows : []; }, get:function(r,n){ return pt3Get(r,n); }, open:null, dash:'pt3Dashboard' },
-    FH:  { label:'PT3 FH', rows:function(){ return typeof pt3fhRows !== 'undefined' ? pt3fhRows : []; }, get:function(r,n){ return pt3fhGet(r,n); }, open:null },
+    TA:  { label:'Telkom Akses', rows:function(){ return typeof pt3Rows !== 'undefined' ? pt3Rows : []; }, get:function(r,n){ return pt3Get(r,n); }, open:null, dash:'pt3Dashboard' },
+    FH:  { label:'Fiberhome', rows:function(){ return typeof pt3fhRows !== 'undefined' ? pt3fhRows : []; }, get:function(r,n){ return pt3fhGet(r,n); }, open:null },
     HEM: { label:'HEM', rows:function(){ return typeof hemRows !== 'undefined' ? hemRows : []; }, get:function(r,n){ var m = MAP_HEM[n]; return m ? hemGet(r, m) : ''; }, open:null },
     OLO: { label:'OLO', rows:function(){ return typeof oloRows !== 'undefined' ? oloRows : []; }, get:function(r,n){ var m = MAP_OLO[n]; return m ? oloGet(r, m) : ''; }, open:null },
     MAI: { label:'MAI',    rows:function(){ return typeof pt3maiRows !== 'undefined' ? pt3maiRows : []; }, get:function(r,n){ return pt3maiGet(r,n); }, open:function(){ if(window.pt3maiOpen) window.pt3maiOpen(); } }
@@ -156,7 +156,7 @@
     if(!document.getElementById('pgCss')) document.head.insertAdjacentHTML('beforeend', CSS);
     host.innerHTML =
       '<div class="section" style="margin-top:0;"><p class="section-title" style="margin-bottom:2px;">Progres Deployment · LoP · '+S.cat+'</p><p class="section-desc" style="margin:0 0 4px;">Semua tahap LoP. Status mengikuti sheet sumber (hanya tampil). Pilih tahap, klik LoP, lalu isi update.</p>' + kpis + chips + ihldNote(all, P) +
-      '<div class="pg-bar2">' + (S.cat === 'JPP' ? '<div class="pg-fl"><span>Program</span><select id="pgProg">' + ['TA','FH','MAI'].filter(function(k){ return PR[k] && !PR[k].hidden; }).map(function(k){ return '<option value="'+k+'"'+(S.prog===k?' selected':'')+'>'+PR[k].label+'</option>'; }).join('') + '</select></div>' : '') +
+      '<div class="pg-bar2">' + (S.cat === 'JPP' ? '<div class="pg-fl"><span>Mitra</span><select id="pgProg">' + ['TA','FH','MAI'].filter(function(k){ return PR[k] && !PR[k].hidden; }).map(function(k){ return '<option value="'+k+'"'+(S.prog===k?' selected':'')+'>'+PR[k].label+'</option>'; }).join('') + '</select></div>' : '') +
       (wts.length ? '<div class="pg-fl"><span>Witel</span><select id="pgWt"><option value="">Semua</option>'+wts.map(function(b){ return '<option'+(b===S.witel?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' : '') +
       '<div class="pg-fl"><span>Branch</span><select id="pgBr"><option value="">Semua</option>'+brs.map(function(b){ return '<option'+(b===S.branch?' selected':'')+'>'+esc(b)+'</option>'; }).join('')+'</select></div>' +
       '<div class="pg-fl"><span>Umur update</span><select id="pgStale">'+[[0,'Semua LoP'],[3,'> 3 hari'],[7,'> 7 hari'],[14,'> 14 hari']].map(function(x){ return '<option value="'+x[0]+'"'+(S.stale==x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></div>' +
