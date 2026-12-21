@@ -4879,7 +4879,7 @@ function hemCategoryOfLabel(label){
   const clean = hemStripStatusPrefix(label).toUpperCase();
   if(clean === 'BISA PT1') return 'bisa';
   if(clean === 'HOLD') return 'hold';
-  if(clean === 'GOLIVE' || clean === 'UJI TERIMA' || clean === 'ON AIR' || clean === 'RFS') return 'golive';   // RFS = milestone FO terakhir di sheet MBB baru
+  if(clean === 'GOLIVE' || clean === 'UJI TERIMA' || clean === 'ON AIR' || clean === 'RFS' || /^CLOSED? ?PT ?1$/.test(clean)) return 'golive';   // Close PT1 = sudah selesai (lewat Bisa PT1), bukan OGP   // RFS = milestone FO terakhir di sheet MBB baru
   if(clean === 'DROP' || clean === 'PROPOSED DROP' || clean === 'APPROVED DROP') return 'drop';
   return 'ogp';
 }
