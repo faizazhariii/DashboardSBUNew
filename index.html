@@ -4613,8 +4613,19 @@ let hemMtdYear = new Date().getFullYear();
 const MONTH_NAMES_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
 function hemNormKey(s){ return _nkMemo(s); }
+/* Cocokkan header sheet secara longgar: abaikan tanda baca/spasi, 'PROGRES'='PROGRESS', dan terima header yang diawali nama yang dicari
+   (mis. 'Tanggal submit order nde' cocok dengan 'TANGGAL SUBMIT ORDER NDE KE TA'). Hanya dipakai kalau nama persis tidak ada. */
+let hemLoose = {}, hemKeyMemo = {};
+function hemLk(s){ return (s||'').toString().toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/SS/g,'S'); }
+function hemKeyFor(name){
+  let k = hemHeaderMap[hemNormKey(name)]; if(k !== undefined) return k;
+  if(name in hemKeyMemo) return hemKeyMemo[name];
+  const l = hemLk(name); k = hemLoose[l];
+  if(k === undefined && l.length >= 8){ for(const h in hemLoose){ if(h.startsWith(l) || (h.length >= 8 && l.startsWith(h))){ k = hemLoose[h]; break; } } }
+  return hemKeyMemo[name] = k;
+}
 function hemGet(row, name){
-  const key = hemHeaderMap[hemNormKey(name)];
+  const key = hemKeyFor(name);
   if(key === undefined) return '';
   const v = row[key];
   return (v === undefined || v === null) ? '' : v.toString().trim();
@@ -4637,6 +4648,7 @@ function hemProcessCSVText(text){
   const headers = data[headerRowIdx];
   hemHeaderMap = {};
   headers.forEach((h,i)=>{ hemHeaderMap[hemNormKey(h)] = i; });
+  hemLoose = {}; hemKeyMemo = {}; headers.forEach((h,i)=>{ const l = hemLk(h); if(l && hemLoose[l] === undefined) hemLoose[l] = i; });
 
   hemRows = data.slice(headerRowIdx + 1)
     .map(r=>{ const o={}; headers.forEach((h,i)=>{ o[i]=r[i]; }); return o; })
