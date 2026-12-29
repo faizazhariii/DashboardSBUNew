@@ -133,6 +133,13 @@
 
   /* ---------- Section ---------- */
   .section{margin-top:34px;}
+  .side-drawer{position:fixed !important;top:0;right:0;bottom:0;width:min(64vw,1000px);margin:0 !important;z-index:900;background:var(--bg,#f4f6fa);overflow:auto;padding:14px 16px;box-shadow:-8px 0 28px rgba(10,35,66,.28);border-left:3px solid #0A2342;}
+  .side-drawer .wo-scroll{max-height:none;}
+  .sd-close{display:none;position:sticky;top:0;z-index:2;margin-bottom:10px;padding:7px 14px;border:0;border-radius:8px;background:#0A2342;color:#fff;font-weight:700;cursor:pointer;}
+  .side-drawer .sd-close{display:inline-block;}
+  #toTopBtn{position:fixed;right:18px;bottom:22px;width:44px;height:44px;border:0;border-radius:50%;background:#0A2342;color:#fff;font-size:22px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3);z-index:950;opacity:0;pointer-events:none;transition:opacity .2s;}
+  #toTopBtn.show{opacity:1;pointer-events:auto;}
+
   .section-title{font-family:'Inter',sans-serif;font-size:16px;font-weight:600;margin:0 0 4px;}
   .section-desc{color:var(--text-dim);font-size:13px;margin:0 0 16px;}
   .section-head-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;}
@@ -5048,6 +5055,18 @@ function chevronStageMatchingRows(rows, rowLabelFn, rawLabel){
  * otomatis ke-filter sesuai yang diklik (+ badge "Filter aktif" & scroll
  * otomatis ke tabelnya).
  */
+/* Daftar Work Order yang terfilter dibuka sebagai panel di sisi kanan (tidak perlu scroll ke bawah) */
+function openSideDrawer(sec){
+  if(!sec.querySelector('.sd-close')){
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sd-close'; b.textContent = '✕ Tutup panel';
+    b.onclick = ()=> sec.classList.remove('side-drawer');
+    sec.insertBefore(b, sec.firstChild);
+  }
+  sec.classList.add('side-drawer');
+  sec.scrollTop = 0;
+}
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') document.querySelectorAll('.side-drawer').forEach(x=>x.classList.remove('side-drawer')); });
 function makeAdvancedFilterController(sectionId, badgeId, renderTableFn, resetPageFn){
   let state = null; // { predicate: fn(row)=>bool, label: string }
 
@@ -5068,11 +5087,13 @@ function makeAdvancedFilterController(sectionId, badgeId, renderTableFn, resetPa
     renderTableFn();
     renderBadge();
     const sec = document.getElementById(sectionId);
-    if(sec) sec.scrollIntoView({ behavior:'smooth', block:'start' });
+    if(sec) openSideDrawer(sec);
   }
 
   function clear(){
     state = null;
+    const sec = document.getElementById(sectionId);
+    if(sec) sec.classList.remove('side-drawer');
     renderTableFn();
     renderBadge();
   }
@@ -13276,6 +13297,12 @@ oloLoadDataAuto();
   }, true);
   window.copyIdMark = mark;
 })();
+</script>
+<button type="button" id="toTopBtn" title="Ke atas" aria-label="Ke atas">↑</button>
+<script>
+(function(){var b=document.getElementById('toTopBtn');
+window.addEventListener('scroll',function(){b.classList.toggle('show',window.scrollY>400);},{passive:true});
+b.onclick=function(){window.scrollTo({top:0,behavior:'smooth'});};})();
 </script>
 </body>
 </html>
