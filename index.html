@@ -7954,7 +7954,7 @@ function mbbReportPredicateBuilder(spec){
     };
   }
   if(spec.type === 'progres_batch_sow'){
-    return row => mbbSowKey(row) === spec.sow && mbbPbStage(row) === spec.stage && mbbPbBatch(row) === spec.batch;
+    return row => mbbSowKey(row) === spec.sow && (spec.stage == null || mbbPbStage(row) === spec.stage) && (spec.batch == null || mbbPbBatch(row) === spec.batch);
   }
   return null;
 }
@@ -8216,7 +8216,7 @@ function mbbProgresBatchPanelHTML(sowKey, rows){
       return mbbMakeClickTd(v, v||'—', {type:'progres_batch_sow', sow:sowKey, stage:p, batch:b, label:`${sowKey} — ${p} — ${b}`});
     }).join('');
     grand += rt;
-    return `<tr><td class="name">${p}</td>${cells}<td><strong>${rt}</strong></td></tr>`;
+    return `<tr><td class="name">${p}</td>${cells}${mbbMakeClickTd(rt, `<strong>${rt}</strong>`, {type:'progres_batch_sow', sow:sowKey, stage:p, label:`${sowKey} — ${p} (Total)`})}</tr>`;
   }).join('');
   const badge = sowKey.includes('INFRA') ? 'infra' : sowKey.includes('LINK') ? 'link' : '';
   const th = b=>`<th style="white-space:nowrap;" title="${b}">${b.replace(/\s*BATCH\s*/i,' ').trim()}</th>`;
@@ -8225,7 +8225,7 @@ function mbbProgresBatchPanelHTML(sowKey, rows){
     <table class="mbb-report-table pb-table">
       <thead><tr><th>Status</th>${batches.map(th).join('')}<th>Total</th></tr></thead>
       <tbody>${bodyHTML}
-        <tr class="total-row"><td class="name">TOTAL</td>${batches.map(b=>`<td>${colTot[b]}</td>`).join('')}<td>${grand}</td></tr>
+        <tr class="total-row"><td class="name">TOTAL</td>${batches.map(b=>mbbMakeClickTd(colTot[b], colTot[b], {type:'progres_batch_sow', sow:sowKey, batch:b, label:`${sowKey} — ${b} (Total)`})).join('')}${mbbMakeClickTd(grand, grand, {type:'progres_batch_sow', sow:sowKey, label:`${sowKey} — Semua`})}</tr>
       </tbody>
     </table></div>` : `<p class="kpi-sub" style="text-align:center;">Belum ada data.</p>`;
   return `<div class="mbb-report-panel ${badge}"><div class="mbb-report-badge" style="${badge?'':'background:#0A2342;'}">${sowKey} · ${rows.length} order</div>${table}</div>`;
