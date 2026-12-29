@@ -8172,7 +8172,7 @@ function mbbSetupCommitDropdowns(){
 /* ===== Progres x Batch — semua kategori SOW (New Infra, New Link, Dual Homing, dll) =====
    Mencakup SEMUA status (Order Baru, Aanwijzing ... On Air, Uji Terima, Drop) dan SEMUA batch
    (label lengkap, mis. "TIF Batch 02" / "PST Batch4"). Tag HOLD/TSEL/REDESIGN hanya untuk order OGP. */
-function mbbSowKey(row){ return (mbbGet(row,'SOW PRE ORDER') || 'LAINNYA').trim().toUpperCase(); }
+function mbbSowKey(row){ return (mbbGet(row,'SOW PRE ORDER') || 'LAINNYA').trim().toUpperCase().replace(/^DUAL\s*HOMING$/,'DUAL HOMING'); }
 function mbbSowOrderIdx(k){
   if(k.includes('INFRA')) return 0;
   if(k.includes('LINK')) return 1;
